@@ -1810,7 +1810,7 @@ function renderIndicatorPage(key, title, localKey, faixaKey, higherIsBetter=fals
   function anoHtml() {
     const reais = d.total_acum.slice(0, ultimoIdx + 1), limites = d.total_meta_acum.slice();
     const lAte = limAcum(d.total_meta_acum[ultimoIdx], d.total_meta_mes[ultimoIdx], fMesAtual), anual = d.total_meta_acum[nAno - 1];
-    const proj = ultimoIdx < nAno - 1 ? projAno(reais[ultimoIdx], ultimoIdx) : reais[ultimoIdx];
+    const proj = projAno(reais[ultimoIdx], ultimoIdx);
     const ruim = proj !== null && (higherIsBetter ? proj < anual : proj > anual);
     let h = `<div class="ind-sec"><h3 class="ind-tit page-title" style="font-size:16px">O ano contra o ${rotLim.toLowerCase()} — 70º BPM</h3>`;
     h += `<div class="kpi-grid">`;
@@ -1843,7 +1843,7 @@ function renderIndicatorPage(key, title, localKey, faixaKey, higherIsBetter=fals
     if (!m) return '';
     const reais = m.realizado_mes.slice(0, ultimoIdx + 1), limites = reais.map((_, i) => limMes(m.meta_mes[i], fDe(i)));
     const lAte = limAcum(m.meta_acum[ultimoIdx], m.meta_mes[ultimoIdx], fMesAtual), anual = m.meta_acum[nAno - 1];
-    const proj = ultimoIdx < nAno - 1 ? projAno(m.realizado_acum[ultimoIdx], ultimoIdx) : m.realizado_acum[ultimoIdx];
+    const proj = projAno(m.realizado_acum[ultimoIdx], ultimoIdx);
     const ruim = proj !== null && (higherIsBetter ? proj < anual : proj > anual);
     let h = `<div class="ind-sec"><h3 class="ind-tit page-title" style="font-size:16px">${m.nome} — mês a mês</h3><div class="ppvd-card">`;
     h += `<div class="kpi-grid"><div class="kpi-card ${(higherIsBetter ? m.realizado_acum[ultimoIdx] >= lAte : m.realizado_acum[ultimoIdx] <= lAte) ? 'kpi-green' : 'kpi-red'}"><div class="val">${m.realizado_acum[ultimoIdx]}</div><div class="lbl">Acumulado até ${mesesLocais[ultimoIdx]}</div><div class="sub">${rotLim.toLowerCase()} até aqui: ${lAte} · ${situacao(m.realizado_acum[ultimoIdx], lAte)}</div></div>`;
@@ -2177,7 +2177,7 @@ function opBlocosHtml(d, cfg, ctx) {
   // ---- ano ----
   const reais = d.total_acum.slice(0, ultimoIdx + 1);
   const lAte = L.acum(d.total_meta_acum[ultimoIdx], d.total_meta_mes[ultimoIdx], fU), anual = d.total_meta_acum[nAno - 1];
-  const proj = ultimoIdx < nAno - 1 ? projAno(reais[ultimoIdx]) : reais[ultimoIdx];
+  const proj = projAno(reais[ultimoIdx]);
   const mesLim = L.mes(d.total_meta_mes[ultimoIdx], fU), mesReal = d.total_mes[ultimoIdx];
   let ano = `<div class="ind-sec"><h3 class="ind-tit page-title" style="font-size:16px">O ano contra a meta — 70º BPM${sufRot}</h3><div class="kpi-grid">`;
   ano += `<div class="kpi-card ${kpi(cfg.status(reais[ultimoIdx], lAte))}"><div class="val">${reais[ultimoIdx]}</div><div class="lbl">Acumulado até ${mesesLocais[ultimoIdx]}</div><div class="sub">meta até aqui: ${opNum(lAte)} · ${cfg.situacao(reais[ultimoIdx], lAte)}</div></div>`;
@@ -2191,7 +2191,7 @@ function opBlocosHtml(d, cfg, ctx) {
   if (m) {
     const reaisC = m.realizado_mes.slice(0, ultimoIdx + 1), limC = reaisC.map((_, i) => L.mes(m.meta_mes[i], fDe(i)));
     const lAteC = L.acum(m.meta_acum[ultimoIdx], m.meta_mes[ultimoIdx], fU), anualC = m.meta_acum[nAno - 1];
-    const projC = ultimoIdx < nAno - 1 ? projAno(m.realizado_acum[ultimoIdx]) : m.realizado_acum[ultimoIdx];
+    const projC = projAno(m.realizado_acum[ultimoIdx]);
     cidade = `<div class="ind-sec"><h3 class="ind-tit page-title" style="font-size:16px">${m.nome} — mês a mês${sufRot}</h3><div class="ppvd-card"><div class="kpi-grid">`;
     cidade += `<div class="kpi-card ${kpi(cfg.status(m.realizado_acum[ultimoIdx], lAteC))}"><div class="val">${m.realizado_acum[ultimoIdx]}</div><div class="lbl">Acumulado até ${mesesLocais[ultimoIdx]}</div><div class="sub">meta até aqui: ${opNum(lAteC)} · ${cfg.situacao(m.realizado_acum[ultimoIdx], lAteC)}</div></div>`;
     cidade += `<div class="kpi-card ${projC === null ? 'kpi-neutral' : kpi(cfg.status(projC, anualC))}"><div class="val">${projC === null ? '—' : fmtBr(projC, 0)}</div><div class="lbl">Projeção para o ano</div><div class="sub">meta do ano: ${anualC}${projC === null ? '' : ' · ' + cfg.textoProj(projC, anualC)}</div></div>`;
