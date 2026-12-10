@@ -47,6 +47,17 @@ def _f1(v):
     return str(v).strip() == '1'
 
 
+def _qtd(v):
+    try:
+        return int(float(str(v).strip().replace(',', '.') or 0))
+    except ValueError:
+        return 0
+
+
+def _vitimas_cv(row):
+    return _qtd(row['IMV_TOTAL']) + _qtd(row['ICVPE_TOTAL']) + _qtd(row['ICVPA_TOTAL'])
+
+
 def read_todos_os_bo(csv_path):
     import leitura_csv as lc  # detecta a codificação real (UTF-8 vs latin-1) pelos bytes
     rows = []
@@ -354,10 +365,11 @@ def build_violencia_domestica(rows, pop_by_muni, n_meses, hoje=None):
 # ---------- Crimes Violentos (IMV_TOTAL ou ICVPE_TOTAL ou ICVPA_TOTAL) ----------
 
 def build_crimes_violentos(rows, pop_by_muni, n_meses):
+    # conta VÍTIMAS: um REDS com 2 ou 3 vítimas entra com 2 ou 3 (até 10/12/2026 só entrava quando o total era exatamente 1)
     seen = set()
     cv_rows = []
     for row in rows:
-        if _f1(row['IMV_TOTAL']) or _f1(row['ICVPE_TOTAL']) or _f1(row['ICVPA_TOTAL']):
+        if _vitimas_cv(row):
             r = row['NUMERO_REDS']
             if r in seen:
                 continue
@@ -378,8 +390,9 @@ def build_crimes_violentos(rows, pop_by_muni, n_meses):
             continue
         by_muni.setdefault(muni, [0] * n_meses)
         ocorrencias.setdefault(muni, [])
-        total_mes[mi] += 1
-        by_muni[muni][mi] += 1
+        vit = _vitimas_cv(row)
+        total_mes[mi] += vit
+        by_muni[muni][mi] += vit
 
         arma = False
         try:
@@ -396,9 +409,9 @@ def build_crimes_violentos(rows, pop_by_muni, n_meses):
         if tentado and ('Homic' in nat or 'Feminic' in nat):
             nat = f'Tentativa de {nat}'
 
-        if arma or _f1(row['IMV_TOTAL']):
+        if arma or _qtd(row['IMV_TOTAL']):
             gravidade = 'critica'
-        elif _f1(row['ICVPA_TOTAL']) or _f1(row['ICVPE_TOTAL']):
+        elif _qtd(row['ICVPA_TOTAL']) or _qtd(row['ICVPE_TOTAL']):
             gravidade = 'alta'
         else:
             gravidade = 'media'
