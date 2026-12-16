@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Escala – 70º BPM</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!--
+  Escala 70º BPM (em construção). Página pública só na casca: NENHUM nome ou escala fica neste arquivo.
+  Os dados ficam no Supabase (tabelas escala_*), e só lê/escreve quem é admin ou tem perfis.pode_escala = true.
+  Esquema: escala_schema_supabase.sql (pasta p3). Toda mudança passa pelas funções escala_aplicar/escala_desfazer,
+  que registram quem mudou, quando, antes e depois.
+-->
+<style>
+:root{color-scheme:light dark;--sky:#4fb3e8;--navy:#10223a;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--mute:light-dark(#566579,#a3b5ca);--line:light-dark(#d5e1ec,#22374f);--card:light-dark(#f3f8fc,#13243a);--or:#ff7a1a;--orx:light-dark(#b34f00,#ffa45c);--ok:light-dark(#1d7a45,#5fd39a);--bad:light-dark(#c62828,#ff7b7b);--purple:#8a5cf6}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{line-height:1.1;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:0 14px;font-size:15px}
+.btn.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* entrada */
+.gate{max-width:440px;width:calc(100% - 24px);margin:12vh auto;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.gate h1{font-size:26px;margin-bottom:8px}
+.gate p{margin:8px 0 16px}
+.gate label{display:block;font-weight:600;font-size:14px;margin:10px 0}
+.gate input,.gate select{display:block;width:100%;min-height:44px;margin-top:4px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+
+/* topo */
+header{background:var(--sky);color:var(--navy);padding:12px 14px 10px}
+header .in{max-width:1280px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.top h1{font-size:clamp(20px,3.4vw,30px);flex:1 1 260px}
+.top select{min-height:40px;border-radius:10px;border:0;background:#ffffffd9;color:var(--navy);padding:0 8px;max-width:100%}
+.who{font-size:13px}
+.who button{border:0;background:#ffffffb3;color:var(--navy);border-radius:8px;min-height:34px;padding:0 10px;margin-left:4px}
+.sync{font-size:13px;margin:4px 0 8px}
+.days{position:relative;display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scroll-snap-type:x proximity}
+.days button{flex:none;scroll-snap-align:start;border:0;border-radius:10px;background:#ffffffcc;color:var(--navy);min-width:50px;min-height:50px;padding:3px 5px;font-size:12px;line-height:1.1;position:relative}
+.days button b{display:block;font-size:18px}
+.days button.on{background:var(--navy);color:#fff}
+.days button.low::after{content:"";position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.days button.past{opacity:.6}
+.figs{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:4px}
+.figs b{font-size:20px;margin-right:3px}
+
+main{max-width:1280px;margin:0 auto;padding:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+@media(max-width:560px){.bar .btn{font-size:14px;padding:0 10px;min-height:42px}.top h1{font-size:20px}}
+.ver{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:12px;background:var(--card)}
+.ver summary{cursor:pointer;font-weight:700;font-size:17px;min-height:32px;display:flex;align-items:center}
+.ver summary b{color:var(--bad);margin:0 3px}
+.par{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--mute);margin:8px 0}
+.par input{width:62px;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+#vl{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-height:340px;overflow:auto}
+#vl li{font-size:14px;padding:6px 8px;border-radius:8px;background:var(--bg);cursor:pointer;border-left:5px solid var(--sky)}
+#vl li.alto{border-left-color:var(--bad)}#vl li.carga{border-left-color:var(--purple)}#vl li.medio{border-left-color:var(--or)}
+#vl li.gh{background:none;border:0;cursor:default;font-weight:700;padding:8px 2px 2px}
+
+.board{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:14px}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.pool{order:2}}
+.pool,.lanes{display:grid;gap:10px;align-content:start}
+.lanes{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lane{border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--bg);min-height:80px}
+.lane.over{outline:3px solid var(--or);outline-offset:-2px}
+.lane.low{border-color:var(--bad);box-shadow:inset 0 3px 0 var(--bad)}
+.lane h2{font-size:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.lane h2 i{display:block;font-style:normal;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
+.lane h2 small{font-weight:700;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--card);white-space:nowrap}
+.lane h2 small.ok{color:var(--ok)}.lane h2 small.low{color:#fff;background:var(--bad)}.lane h2 small.hi{color:var(--navy);background:var(--or)}
+.pool .lane{background:var(--card)}
+.pool details>summary{cursor:pointer;list-style:none}
+.pool details>summary::-webkit-details-marker{display:none}
+.cards{display:grid;gap:6px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 9px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:manipulation;font-size:14px;line-height:1.3;text-align:left;width:100%}
+.pool .c{background:var(--bg)}
+.c b{font-weight:600}.c span{display:block;color:var(--mute);font-size:12.5px}
+.c.sel{outline:3px solid var(--or)}
+.c.foco{outline:3px dashed var(--sky)}
+.c.chg{border-left:5px solid var(--or)}
+.c .w{font-size:12px;font-weight:700;color:var(--bad);margin-left:6px}
+.c em{font-style:normal;font-size:11.5px;font-weight:700;background:var(--sky);color:var(--navy);border-radius:6px;padding:0 5px;margin-left:4px}
+.c em.cmt{background:var(--navy);color:#fff}
+.c em.aus{background:var(--bad);color:#fff}
+.empty{color:var(--mute);font-size:13px;padding:2px}
+
+/* mês */
+.month{max-width:1280px;margin:0 auto;padding:4px 12px 120px}
+.month h2{font-size:22px;margin:14px 0 4px}
+.month p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1}
+td.nm{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+td.k{cursor:pointer;min-width:34px}
+td.k:hover{background:var(--card)}
+td.chg{background:#ff7a1a33;font-weight:700}
+td.aus{color:var(--bad)}td.of{color:var(--mute)}
+td.bad{box-shadow:inset 0 -3px 0 var(--bad)}
+th.on,td.on{background:#4fb3e833}
+td.over{color:#fff;background:var(--bad);font-weight:700}
+.log{margin-top:16px;font-size:14px}.log li{margin:3px 0}
+
+/* folha de destino (mover militar) */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:3px solid var(--or);box-shadow:0 -8px 30px #0004;padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto}
+.sheet .in{max-width:1000px;margin:0 auto}
+.sheet h3{font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sheet h3 small{font-weight:500;color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;padding:4px 12px;text-align:left;font-size:14px;line-height:1.2}
+.chip b{display:block}
+.chip small{color:var(--mute);font-size:12px}
+.chip.need{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}
+.chip.here{opacity:.45}
+.chip.warn small{color:var(--bad)}
+
+/* aviso após mudança */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;width:min(560px,calc(100% - 20px));background:var(--navy);color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #0006;font-size:14px}
+.toast b{font-size:15px}
+.toast ul{margin:6px 0 0;padding-left:18px}
+.toast li.alto{color:#ffb4b4}.toast li.medio{color:#ffd08a}.toast li.carga{color:#d6c4ff}.toast li.ok{color:#9be6bd}
+.toast .acts{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.toast .acts button{border:0;border-radius:10px;min-height:40px;padding:0 14px;background:#ffffff26;color:#fff}
+.toast .acts button.pri{background:var(--or)}
+
+dialog{border:0;border-radius:16px;padding:16px;max-width:520px;width:calc(100% - 20px);background:var(--bg);color:var(--ink);max-height:90vh}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:20px;margin-bottom:8px}
+dialog label{display:block;font-size:14px;font-weight:600;margin:8px 0}
+dialog input:not([type=checkbox]),dialog select,dialog textarea{display:block;width:100%;min-height:44px;margin-top:4px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+dialog .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{font-size:14px;color:var(--mute)}.err{font-size:14px;color:var(--bad);margin:6px 0 0}
+.drow{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:7px 0;font-size:14px}
+.pick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pick label{margin:0;font-weight:500;font-size:12px;text-align:center}
+.mrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.mrow label{margin:0;font-size:11px;font-weight:600;text-align:center}
+.mrow select{min-height:38px;padding:2px 0;font-size:12px;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
+.mrow select.chg{border-color:var(--or);background:#ff7a1a22}
+.codes{display:flex;flex-wrap:wrap;gap:6px}
+.codes button{min-height:44px;min-width:56px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.codes button.on{background:var(--navy);color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:38px;padding:0 12px}
+.tabs button.on{background:var(--navy);color:#fff}
+.load{padding:40px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<div id="gate" class="gate"><h1>Escala – 70º BPM</h1><p class="muted">Carregando…</p></div>
+
+<div id="app" hidden>
+<header><div class="in">
+  <div class="top">
+    <h1 id="ttl">Escala</h1>
+    <select id="mesSel" aria-label="Mês da escala"></select>
+    <span class="who" id="who"></span>
+  </div>
+  <div class="sync" id="sync"></div>
+  <div class="days" id="days" aria-label="Dias do mês"></div>
+  <div class="figs" id="figs"></div>
+</div></header>
+
+<main>
+  <div class="bar">
+    <button class="btn pri" id="bUndo">Desfazer</button>
+    <button class="btn" id="bFill">Preencher lacunas</button>
+    <button class="btn" id="bSvc">Serviços e horários</button>
+    <button class="btn" id="bExp">Exportar / lançar</button>
+    <button class="btn" id="bMais">Mais…</button>
+  </div>
+  <details class="ver" id="ver"><summary><span id="vsum">Verificações</span></summary>
+    <div class="par">Mostrar alertas a partir do dia <input id="pA" type="number" min="1" max="31">
+      Limite de horas <input id="pH" type="number" min="1" max="400">
+      Serviços seguidos <input id="pS" type="number" min="2" max="15">
+      Folgas seguidas <input id="pF" type="number" min="2" max="15">
+      Descanso mínimo (h) <input id="pD" type="number" min="0" max="24"></div>
+    <ul id="vl"></ul>
+  </details>
+  <div class="board">
+    <div class="pool" id="pool"></div>
+    <div class="lanes" id="lanes"></div>
+  </div>
+</main>
+
+<section class="month">
+  <h2>O mês inteiro</h2>
+  <p>Laranja = diferente da escala original. Toque no nome para ver e mudar o mês do militar; toque num código para trocá-lo.</p>
+  <div class="scroll"><table id="mt"></table></div>
+  <div class="log"><b>Últimas alterações</b><ul id="log"></ul></div>
+</section>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="in">
+  <h3><span id="shT"></span><button class="btn" id="shX">Fechar</button></h3>
+  <div class="hint" id="shS"></div>
+  <div class="chips" id="shC"></div>
+</div></div>
+
+<div class="toast" id="toast" hidden></div>
+
+<dialog id="dCode"><h2 id="dcT"></h2><p class="hint" id="dcS"></p><div class="codes" id="dcC"></div><div class="opts" id="dcO"></div></dialog>
+<dialog id="dConf"><h2 id="dfT">Confirmar</h2><p id="dfS"></p><div class="opts"><button class="btn pri" id="dfOk">Confirmar</button><button class="btn" id="dfNo">Cancelar</button></div></dialog>
+<dialog id="dMil"><div id="dmB"></div><div class="opts"><button class="btn" id="dmX">Fechar</button></div></dialog>
+<dialog id="dSvc"><div class="tabs" id="svTabs"><button data-t="novo" class="on">Criar serviço</button><button data-t="hor">Horários</button><button data-t="apagar">Apagar serviço</button></div><div id="svB"></div><p class="err" id="svE"></p><div class="opts" id="svO"></div></dialog>
+<dialog id="dFill"><h2>Preencher lacunas</h2><p class="hint">Completa cada viatura e o SOU abaixo do mínimo com quem está de folga, sem passar do limite de horas, sem ferir o descanso mínimo e sem criar serviços seguidos demais. Dá preferência a POP e folguistas e, entre eles, a quem tem menos horas. Vira um passo só: um "Desfazer" volta tudo.</p>
+<label>A partir do dia<input id="fl0" type="number" min="1" max="31"></label><div id="flR" class="hint"></div>
+<div class="opts"><button class="btn pri" id="flOk">Preencher</button><button class="btn" id="flX">Fechar</button></div></dialog>
+<dialog id="dExp"><h2>Exportar e lançar na planilha</h2><div id="exB"></div><div class="opts"><button class="btn" id="exX">Fechar</button></div></dialog>
+<dialog id="dMais"><h2>Mais opções</h2><div id="maB"></div><div class="opts"><button class="btn" id="maX">Fechar</button></div></dialog>
+<dialog id="dTxt"><h2 id="dtT"></h2><p class="hint">Não deu para copiar direto: selecione o texto abaixo e copie.</p><textarea id="dtA" rows="10" readonly></textarea><div class="opts"><button class="btn" id="dtX">Fechar</button></div></dialog>
+
+<script>
+(() => {
+'use strict';
+// ====================================================================================================
+// Acesso a dados. Em teste, window.__ESC_API substitui o Supabase por uma versão em memória.
+// ====================================================================================================
+const SB_URL = 'https://qzhhuxzdilwdsulttdhq.supabase.co';
+const SB_KEY = 'sb_publishable_rfrKp8UGRPMhOWI2-2jpbg_IS5ToAOK';
+const CARGOS = ['Comandante do 70º BPM', 'SubComandante do 70º BPM', 'Chefe de Seção', 'Militar da Seção', 'Comandante de Cia', 'Comandante de Pelotão', 'Comandante do Destacamento'];
+
+function apiSupabase() {
+  const sb = window.supabase.createClient(SB_URL, SB_KEY);
+  const tudo = async (q) => { // passa do limite de 1000 linhas por consulta
+    const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await q().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
+  };
+  const chk = ({ data, error }) => { if (error) throw error; return data; };
+  return {
+    async sessao() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return { user: null, perfil: null };
+      const perfil = chk(await sb.from('perfis').select('*').eq('user_id', session.user.id).maybeSingle());
+      return { user: session.user, perfil };
+    },
+    onAuth(cb) { sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') setTimeout(() => cb(ev, session), 0); }); }, // setTimeout: não chamar o banco dentro do aviso do supabase-js (trava)
+    login() { return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } }); },
+    sair() { return sb.auth.signOut(); },
+    async cadastrar(uid, nome, cargo, cidade) { const { error } = await sb.from('perfis').insert({ user_id: uid, nome, cargo, cidade }); if (error && error.code !== '23505') throw error; },
+    async meses() { return chk(await sb.from('escala_meses').select('id,titulo,ano,mes').order('ano', { ascending: false }).order('mes', { ascending: false })); },
+    async carregar(id) {
+      const mes = chk(await sb.from('escala_meses').select('*').eq('id', id).single());
+      const cel = await tudo(() => sb.from('escala_celulas').select('militar_id,dia,codigo').eq('mes_id', id).order('militar_id').order('dia'));
+      const log = await tudo(() => sb.from('escala_log').select('id,lote,tipo,militar_id,dia,antes,depois,descricao,feito_por,feito_por_nome,feito_em,desfeito').eq('mes_id', id).order('id', { ascending: false }));
+      return { mes, cel, log };
+    },
+    async aplicar(id, cel, cfg, versao, desc) { return chk(await sb.rpc('escala_aplicar', { p_mes: id, p_celulas: cel, p_config: cfg, p_versao: versao, p_descricao: desc })); },
+    async desfazer(id) { return chk(await sb.rpc('escala_desfazer', { p_mes: id })); },
+    async lancado(id) { chk(await sb.rpc('escala_marcar_lancado', { p_mes: id })); },
+    async importar(o, subst) { chk(await sb.rpc('escala_importar', { p_id: o.id, p_titulo: o.titulo, p_ano: o.ano, p_mes: o.mes, p_config: o.config, p_celulas: o.celulas || [], p_substituir: !!subst })); },
+    async perfis() { return chk(await sb.from('perfis').select('user_id,nome,cargo,cidade,aprovado,is_admin,pode_escala').order('nome')); },
+    async setEscala(uid, v) { const d = chk(await sb.from('perfis').update({ pode_escala: v }).eq('user_id', uid).select('user_id')); if (!d || !d.length) throw new Error('O banco não deixou alterar (só o administrador libera acesso).'); },
+    assinar(id, cb) { const ch = sb.channel('escala-' + id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'escala_log', filter: 'mes_id=eq.' + id }, (p) => cb(p.new)).subscribe(); return () => sb.removeChannel(ch); },
+  };
+}
+const api = window.__ESC_API || apiSupabase();
+
+// ====================================================================================================
+// Códigos fixos (valem para qualquer mês). Funções/serviços de cada mês vêm da config salva no banco.
+// ====================================================================================================
+const AUS = { FE: 16 / 3, LI: 16 / 3, SAUDE: 16 / 3, TR: 16 / 3, FER: 16 / 3, PSOPM: 8, TPB: 8, ECO: 0, TAF: 0, DI: 0, CONFRA: 0 };
+const AUS_NOME = { FE: 'férias', LI: 'licença', SAUDE: 'saúde', TR: 'treinamento', FER: 'feriado', PSOPM: 'PSOPM', TPB: 'TPB', ECO: 'ECO', TAF: 'TAF', DI: 'dispensa', CONFRA: 'confraternização' };
+const FOLGA = ['F', 'F/P', 'X', ''];
+const RESERVADOS = ['F', 'F/P', 'X', 'DISP', 'AUS', 'OUT', ...Object.keys(AUS)];
+const GRAD = /Sgt|Cb|Ten|Cap|Asp|Sub|Maj|Cel/;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const span = (a, b) => { const s = mins(a); let e = mins(b); if (e <= s) e += 1440; return [s, e]; };
+const noturno = (a, b) => { const [s, e] = span(a, b); let n = 0; for (let k = 0; k < 3; k++) { const w0 = k * 1440 - 60, w1 = k * 1440 + 300; n += Math.max(0, Math.min(e, w1) - Math.max(s, w0)); } return n; };
+const dur = (a, b) => { const [s, e] = span(a, b); return (e - s) / 60; };
+const hrs = (a, b) => dur(a, b) + noturno(a, b) / 360; // +10 min por hora entre 23h e 05h
+const fmtH = (h) => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
+const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+// ====================================================================================================
+// Estado
+// ====================================================================================================
+let S = { user: null, perfil: null };
+let M = null;        // { id, titulo, ano, mes, config, versao }
+let CEL = {};        // 'militar_dia' -> código (só o que difere da base)
+let LOG = [];        // histórico (mais novo primeiro)
+let P = [], FN = {}, ND = 31, day = 0, sel = null, foco = null, AL = [], CR = {};
+let fila = Promise.resolve(), pendentes = 0, desassinar = null, recarregarT = null;
+const LKEY = 'escala70-pref';
+let pref = {}; try { pref = JSON.parse(localStorage.getItem(LKEY) || '{}') || {}; } catch (e) { pref = {}; }
+const salvaPref = () => { try { localStorage.setItem(LKEY, JSON.stringify(pref)); } catch (e) {} };
+
+function montar() {
+  const c = M.config;
+  P = c.militares;
+  FN = {}; c.funcoes.forEach((f) => { FN[f.c] = f; });
+  ND = new Date(M.ano, M.mes, 0).getDate();
+  const hoje = new Date();
+  const mesAtual = hoje.getFullYear() === M.ano && hoje.getMonth() + 1 === M.mes;
+  if (!day || day > ND) day = mesAtual ? hoje.getDate() : 1;
+  const a = pref['A_' + M.id];
+  prmA = a ? Math.min(Math.max(1, a), ND) : (mesAtual ? hoje.getDate() : 1);
+}
+let prmA = 1, diaRolado = null;
+const prm = () => ({ H: 160, S: 3, F: 4, D: 11, ...(M.config.prm || {}) });
+
+const dsem = (d) => DSEM[new Date(M.ano, M.mes - 1, d).getDay()];
+const base = (p, d) => p.base[d - 1] ?? 'F';
+const code = (p, d) => CEL[p.id + '_' + d] ?? base(p, d);
+const mudou = (p, d) => (p.id + '_' + d) in CEL;
+const isAus = (c) => AUS[c] !== undefined;
+const isOff = (c) => FOLGA.includes(c ?? '');
+const isOp = (c) => !!(FN[c] && FN[c].op && !FN[c].oculta);
+const tt = (c, d) => { const hd = M.config.horariosDia || {}; if (hd[c] && hd[c][d]) return hd[c][d]; const f = FN[c]; return f && f.ini ? [f.ini, f.fim] : null; };
+function horas(p, c, d) {
+  const f = FN[c];
+  if (f) { if (p.g === 'PCS' && f.horasPCS) return f.horasPCS; const t = tt(c, d); return t ? hrs(t[0], t[1]) : (f.horas || 0); }
+  return AUS[c] || 0;
+}
+const laneOf = (c) => { const f = FN[c]; if (!f || f.oculta) return null; return f.lane || f.c; };
+const stats = (p) => { let s = 0, h = 0; for (let d = 1; d <= ND; d++) { const c = code(p, d); if (isOp(c)) s++; h += horas(p, c, d); } return [s, h]; };
+const equipe = (p, d) => { let e = null; (p.eq || []).forEach((x) => { if (x.desde <= d) e = x; }); return e || { txt: '' }; };
+const nome = (p) => p.pg + ' ' + p.n;
+const descCode = (c) => FN[c] ? FN[c].n : isAus(c) ? AUS_NOME[c] : c === 'F' ? 'folga' : c === 'F/P' ? 'folga/prontidão' : c === 'X' ? 'sem serviço' : c;
+
+function lanesFor(d) {
+  const tem = (c) => P.some((p) => laneOf(code(p, d)) === c);
+  const out = [];
+  M.config.funcoes.forEach((f) => {
+    if (f.oculta || f.lane) return; // ADMQ/CPU… entram na raia do grupo
+    const ativo = (d >= (f.desde || 1)) && (!f.dias || f.dias.includes(d));
+    if (!ativo && !tem(f.c)) return;
+    const t = tt(f.c, d);
+    out.push({ c: f.c, n: f.n, need: ativo ? (f.min || 0) : 0, veic: !!f.veic, h: t ? t[0] + '–' + t[1] + ' · ' + fmtH(hrs(t[0], t[1])) : (f.horas ? fmtH(f.horas) : '') });
+  });
+  if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) out.push({ c: 'OUT', n: 'Outros (CPU, TM)', need: 0, h: '' });
+  return out;
+}
+const naRaia = (l, d) => P.filter((p) => laneOf(code(p, d)) === l);
+
+// ---------- equipes das viaturas ----------
+const team = (p, d) => { const e = equipe(p, d); return e.f ? [e.f, e.e] : null; };
+const VEIC = () => M.config.funcoes.filter((f) => f.veic && !f.oculta).map((f) => f.c);
+function crew(l, d) {
+  const cont = {}; P.forEach((p) => { const t = team(p, d); if (t && t[0] === l && code(p, d) === l) cont[t[1]] = (cont[t[1]] || 0) + 1; });
+  const e = Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0] || null;
+  const inl = naRaia(l, d);
+  const miss = e ? P.filter((p) => { const t = team(p, d); return t && t[0] === l && t[1] === e && code(p, d) !== l; }) : [];
+  const cov = inl.filter((p) => { const t = team(p, d); return !(e && t && t[0] === l && t[1] === e); });
+  return { e, miss, cov, inl };
+}
+const ehCmt = (p, d, l) => { const e = equipe(p, d); return !!(e.cmt && e.f === l); };
+
+// ====================================================================================================
+// Verificações (um validador só: serve para a lista, para o aviso na hora de mover e para o "preencher")
+// ====================================================================================================
+function alertas() {
+  const A = [], pr = prm();
+  const add = (v, p, d, t) => A.push({ v, p, d, t });
+  P.forEach((p) => {
+    const [s, h] = stats(p), nm = nome(p);
+    if (h > pr.H) add('carga', p, 0, nm + ': ' + fmtH(h) + ' no mês, acima de ' + pr.H + 'h');
+    let rs = 0, rf = 0;
+    for (let d = 1; d <= ND + 1; d++) {
+      const c = d <= ND ? code(p, d) : '';
+      const w = isOp(c) && !FN[c].livre, f = c === 'F' || c === 'F/P';
+      if (w) rs++; else { if (rs >= pr.S) add('medio', p, d - rs, nm + ': ' + rs + ' serviços seguidos (dias ' + (d - rs) + ' a ' + (d - 1) + ') sem folga'); rs = 0; }
+      if (f) rf++; else { if (rf >= pr.F) add('medio', p, d - rf, nm + ': ' + rf + ' folgas seguidas (dias ' + (d - rf) + ' a ' + (d - 1) + ')'); rf = 0; }
+      if (d <= ND && isAus(base(p, d)) && !isAus(c) && !isOff(c)) add('alto', p, d, nm + ': escalado em ' + c + ' no dia ' + d + ', mas está de ' + AUS_NOME[base(p, d)] + ' (' + base(p, d) + ')');
+      if (d < ND) {
+        const n = code(p, d + 1), t1 = tt(c, d), t2 = tt(n, d + 1);
+        const ambosLivres = FN[c] && FN[n] && FN[c].livre && FN[n].livre;
+        if (t1 && t2 && FN[c] && FN[n] && !ambosLivres) {
+          const g = (1440 + mins(t2[0]) - span(t1[0], t1[1])[1]) / 60;
+          if (g < pr.D) add('medio', p, d + 1, nm + ': só ' + fmtH(Math.max(0, g)) + ' de descanso entre ' + c + ' do dia ' + d + ' e ' + n + ' do dia ' + (d + 1));
+        }
+      }
+    }
+    if (p.aviso) { const ds = []; for (let d = p.aviso.desde; d <= ND; d++) if (isOp(code(p, d))) ds.push(d); if (ds.length) add('medio', p, ds[0], nm + ': ' + p.aviso.t + ' (escalado nos dias ' + ds.join(', ') + ')'); }
+    if (s === 0 && p.g !== 'PCS' && p.g !== 'ASP' && !p.base.every((x) => isAus(x))) add('info', p, 0, nm + ': nenhum serviço operacional no mês');
+  });
+  (M.config.notas || []).forEach((n) => add('info', null, n.d, 'Dia ' + n.d + ': ' + n.t));
+  for (let d = 1; d <= ND; d++) {
+    lanesFor(d).forEach((l) => {
+      const f = FN[l.c], inl = naRaia(l.c, d), n = inl.length;
+      if (l.veic && l.need && n < 2) add('alto', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + (n ? 'só 1 ocupante (' + nome(inl[0]) + ')' : 'nenhum ocupante'));
+      else if (n < l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' de ' + l.need);
+      if (l.need && n > l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?');
+      if (f && f.asp && n && !inl.some((p) => p.g === 'ASP')) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem aspirante comandante');
+      if (f && f.cmt && n && !inl.some((p) => ehCmt(p, d, l.c) || GRAD.test(p.pg))) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem comandante definido (' + inl.map(nome).join(', ') + ')');
+    });
+    VEIC().forEach((l) => {
+      const { e, miss, cov } = crew(l, d);
+      if (!e && cov.length) add('info', null, d, 'Dia ' + d + ': ' + l + ' rodando sem militar fixo das equipes – ' + cov.map(nome).join(', '));
+      else if (e && (miss.length || cov.length)) add('info', null, d, 'Dia ' + d + ': ' + l + ' Equipe ' + e + (miss.length ? ' desfalcada – ' + miss.map((x) => nome(x) + ' (' + code(x, d) + ')').join(', ') : '') + (cov.length ? (miss.length ? '; ' : ' com reforço – ') + 'cobertura: ' + cov.map(nome).join(', ') : ''));
+    });
+  }
+  const o = { alto: 0, carga: 1, medio: 2, info: 3 };
+  return A.sort((a, b) => o[a.v] - o[b.v] || a.d - b.d);
+}
+const visiveis = (A) => A.filter((a) => !a.d || a.d >= prmA);
+
+// ====================================================================================================
+// Gravação: aplica na tela na hora (otimista) e grava no banco em fila; se o banco recusar, volta.
+// ====================================================================================================
+function gravar({ cel = [], cfg = null, desc, aviso = null }) {
+  const antesCEL = { ...CEL }, antesCfg = M.config, antesAL = AL;
+  cel.forEach(({ m, d, c }) => { const p = P.find((x) => x.id === m); if (c === null || c === base(p, d)) delete CEL[m + '_' + d]; else CEL[m + '_' + d] = c; });
+  const celEnvio = cel.map(({ m, d, c }) => { const p = P.find((x) => x.id === m); return { m, d, c: c === null || c === base(p, d) ? null : c }; });
+  if (cfg) { M.config = cfg; montar(); }
+  render();
+  if (aviso) mostrarAviso(aviso(antesAL));
+  pendentes++; mostraSync();
+  const versao = M.versao;
+  fila = fila.then(async () => {
+    try {
+      const r = await api.aplicar(M.id, celEnvio, cfg, versao, desc);
+      if (r && r.versao) M.versao = r.versao;
+      pendentes--; mostraSync();
+      agendarRecarga(1500); // traz o histórico novo (Desfazer, "desde o lançamento")
+    } catch (e) {
+      pendentes--; CEL = antesCEL; M.config = antesCfg; montar(); render();
+      toastErro('Não foi gravado: ' + (e.message || e) + '. A tela voltou ao estado anterior.');
+      agendarRecarga(0);
+    }
+  });
+  return fila;
+}
+function mostraSync() {
+  const ult = LOG.find((l) => l.tipo !== 'lancado' || !l.desfeito);
+  const quando = ult ? new Date(ult.feito_em) : null;
+  $('sync').textContent = pendentes ? 'Salvando…' : (ult ? 'Salvo · última alteração por ' + (ult.feito_por_nome || '?') + ' em ' + quando.toLocaleDateString('pt-BR') + ' às ' + quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Salvo');
+}
+function agendarRecarga(ms) { clearTimeout(recarregarT); recarregarT = setTimeout(async () => { await fila; if (!pendentes) await carregarMes(M.id, true); }, ms); }
+
+// ---------- mover um militar ----------
+function mover(pid, alvo, dia = day) {
+  const p = P.find((x) => x.id === pid), atual = code(p, dia);
+  if (alvo === 'AUS') return pedirCodigo(p, dia, 'Afastamento', Object.keys(AUS), (c) => mover(pid, c, dia));
+  if (alvo === 'OUT') return pedirCodigo(p, dia, 'Outros', M.config.funcoes.filter((f) => f.lane === 'OUT' && !f.oculta).map((f) => f.c), (c) => mover(pid, c, dia));
+  if (alvo === 'DISP') alvo = p.g === 'ASP' ? 'X' : (atual === 'F/P' ? 'F/P' : 'F');
+  if (alvo === 'ADM' && (atual === 'ADM' || atual === 'ADMQ')) return pedirCodigo(p, dia, 'Administrativo', ['ADM', 'ADMQ'], (c) => mover(pid, c, dia));
+  if (laneOf(alvo) && laneOf(alvo) === laneOf(atual) && !(FN[alvo] && FN[alvo].lane)) { fecharFolha(); return; } // mesma raia: nada muda
+  if (alvo === atual) { fecharFolha(); return; }
+  const b = base(p, dia);
+  const exec = () => {
+    fecharFolha();
+    const origemRaia = laneOf(atual), destRaia = laneOf(alvo);
+    gravar({
+      cel: [{ m: pid, d: dia, c: alvo }],
+      desc: nome(p) + ': ' + atual + ' → ' + alvo + ' no dia ' + dia,
+      aviso: (antes) => resumoMudanca(p, dia, atual, alvo, origemRaia, destRaia, antes),
+    });
+  };
+  if ((isAus(b) || isAus(atual)) && !isAus(alvo) && !isOff(alvo)) {
+    const a = isAus(atual) ? atual : b;
+    return confirmar('Militar afastado', nome(p) + ' está de ' + AUS_NOME[a] + ' (' + a + ') no dia ' + dia + '. Escalar em ' + alvo + ' mesmo assim?', exec);
+  }
+  exec();
+}
+function resumoMudanca(p, d, de, para, rO, rD, antes) {
+  const L = [];
+  const k = (a) => a.v + '|' + a.t;
+  const velhos = new Set(antes.map(k));
+  const novos = AL.filter((a) => !velhos.has(k(a)) && a.v !== 'info');
+  const resolvidos = antes.filter((a) => !new Set(AL.map(k)).has(k(a)) && a.v !== 'info');
+  const lanes = lanesFor(d);
+  [rO, rD].forEach((r, i) => {
+    if (!r) return; const l = lanes.find((x) => x.c === r); if (!l) return;
+    const n = naRaia(r, d).length;
+    if (l.need && n < l.need) L.push({ v: 'alto', t: l.n + ' ficou com ' + n + ' de ' + l.need + ' – falta ' + (l.need - n) });
+    else if (l.need && n > l.need) L.push({ v: 'medio', t: l.n + ' agora com ' + n + ' (mínimo ' + l.need + ')' });
+    else if (l.need && i === 1) L.push({ v: 'ok', t: l.n + ': ' + n + ' de ' + l.need });
+  });
+  novos.slice(0, 5).forEach((a) => L.push({ v: a.v, t: a.t }));
+  if (novos.length > 5) L.push({ v: 'medio', t: '+ ' + (novos.length - 5) + ' alerta(s) novo(s) – ver Verificações' });
+  resolvidos.slice(0, 3).forEach((a) => L.push({ v: 'ok', t: 'Resolvido: ' + a.t }));
+  return { titulo: nome(p) + ': ' + de + ' → ' + para + ' (dia ' + d + ')', itens: L, grave: L.some((x) => x.v === 'alto' || x.v === 'medio' || x.v === 'carga') };
+}
+
+// ====================================================================================================
+// Desenho da tela
+// ====================================================================================================
+function card(p, lk) {
+  const c = code(p, day), [s, h] = stats(p), e = equipe(p, day);
+  const na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
+  let tag = '';
+  if (lk && FN[lk] && FN[lk].cmt && ehCmt(p, day, lk)) tag += '<em class="cmt">cmt</em>';
+  if (lk && CR[lk] && CR[lk].cov.includes(p)) tag += '<em>cobrindo</em>';
+  if (isAus(c)) tag += '<em class="aus">' + esc(c) + '</em>';
+  else if (lk === 'OUT' || c === 'F/P' || c === 'ADMQ' || c === 'X') tag += '<em>' + esc(c === 'ADMQ' ? '½' : c === 'X' ? 'Asp' : c) + '</em>';
+  if (p.aviso && day >= p.aviso.desde && isOp(c)) tag += '<em>a confirmar</em>';
+  return '<button type="button" class="c' + (mudou(p, day) ? ' chg' : '') + (sel === p.id ? ' sel' : '') + (foco === p.id ? ' foco' : '') + '" draggable="true" data-id="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + tag + (na ? '<span class="w">⚠ ' + na + '</span>' : '') + '<span>' + esc(e.txt) + ' · ' + s + ' serv. · ' + Math.round(h) + 'h</span></button>';
+}
+function lane(k, t, need, list, vazio, hr, colapsa) {
+  const n = list.length; let cls = '', lab = n + '';
+  if (need) { lab = n + '/' + need; cls = n < need ? 'low' : n > need ? 'hi' : 'ok'; }
+  const cr = CR[k];
+  const sub = (cr ? (cr.e ? 'Equipe ' + cr.e + ' de serviço' : 'Sem equipe fixa') + (hr ? ' · ' : '') : '') + (hr || '');
+  const corpo = '<div class="cards">' + (list.map((p) => card(p, k)).join('') + (cr && cr.miss.length ? '<div class="empty">Fora hoje da Equipe ' + cr.e + ': ' + cr.miss.map((x) => esc(nome(x)) + ' (' + esc(code(x, day)) + ')').join(', ') + '</div>' : '') || '<div class="empty">' + (vazio || 'Ninguém') + '</div>') + '</div>';
+  const cab = '<h2><span>' + esc(t) + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span><small class="' + cls + '">' + lab + '</small></h2>';
+  if (colapsa) return '<details class="lane" data-l="' + k + '"' + (pref['open_' + k] === false ? '' : ' open') + '><summary>' + cab + '</summary>' + corpo + '</details>';
+  return '<div class="lane' + (need && n < need ? ' low' : '') + '" data-l="' + k + '">' + cab + corpo + '</div>';
+}
+function render() {
+  if (!M) return;
+  AL = alertas(); CR = {}; VEIC().forEach((l) => { CR[l] = crew(l, day); });
+  const VA = visiveis(AL);
+  $('ttl').textContent = M.titulo;
+  $('days').innerHTML = Array.from({ length: ND }, (_, i) => {
+    const d = i + 1, low = AL.some((a) => a.d === d && a.v === 'alto');
+    return '<button class="' + (d === day ? 'on ' : '') + (low ? 'low ' : '') + (d < prmA ? 'past' : '') + '" data-d="' + d + '" title="' + (low ? 'Há viatura/turno faltando gente' : '') + '"><b>' + d + '</b>' + dsem(d) + '</button>';
+  }).join('');
+  if (diaRolado !== day) { diaRolado = day; const on = $('days').querySelector('.on'); if (on) $('days').scrollLeft = on.offsetLeft - $('days').clientWidth / 2 + on.clientWidth / 2; }
+  const by = {};
+  P.forEach((p) => { const c = code(p, day); const k = isAus(c) ? 'AUS' : isOff(c) ? 'DISP' : laneOf(c) || 'OUT'; (by[k] = by[k] || []).push(p); });
+  const lanes = lanesFor(day);
+  const faltam = lanes.filter((l) => l.need && (by[l.c] || []).length < l.need);
+  const emServ = P.filter((p) => isOp(code(p, day))).length;
+  $('figs').innerHTML = '<span><b>' + dsem(day) + ' ' + day + '</b></span><span><b>' + emServ + '</b>em serviço</span><span><b>' + (by.DISP || []).length + '</b>de folga</span><span><b>' + (by.AUS || []).length + '</b>afastados</span><span><b style="color:' + (faltam.length ? 'var(--bad)' : 'inherit') + '">' + faltam.length + '</b>' + (faltam.length ? 'funções faltando gente: ' + esc(faltam.map((l) => l.c).join(', ')) : 'funções faltando gente') + '</span>';
+  const cnt = (v) => VA.filter((a) => a.v === v).length;
+  $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + cnt('carga') + ' de carga, ' + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos';
+  const GT = { alto: 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
+  let lastV = '';
+  $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + '</li>').join('') || '<li>Nenhum alerta.</li>';
+  const pr = prm(); ['H', 'S', 'F', 'D'].forEach((k) => { const el = $('p' + k); if (document.activeElement !== el) el.value = pr[k]; });
+  if (document.activeElement !== $('pA')) $('pA').value = prmA;
+  $('pA').max = ND;
+  $('pool').innerHTML = lane('DISP', 'Disponíveis – folga', 0, by.DISP || [], 'Ninguém de folga', '', true) + lane('AUS', 'Afastados', 0, by.AUS || [], 'Ninguém afastado', '', true);
+  $('lanes').innerHTML = lanes.map((l) => lane(l.c, l.n, l.need, by[l.c] || [], '', l.h)).join('');
+  // mês
+  let t = '<tr><th>Militar</th><th>Serv.</th><th>Horas</th><th>⚠</th>' + Array.from({ length: ND }, (_, i) => '<th class="' + (i + 1 === day ? 'on' : '') + '">' + (i + 1) + '<br>' + dsem(i + 1) + '</th>').join('') + '</tr>';
+  const ruim = new Set(AL.filter((a) => a.p && a.d && (a.v === 'alto' || a.v === 'medio')).map((a) => a.p.id + '_' + a.d));
+  P.forEach((p) => {
+    const [s, h] = stats(p), na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
+    t += '<tr><td class="nm" data-p="' + p.id + '">' + esc(nome(p)) + '</td><td>' + s + '</td><td class="' + (h > pr.H ? 'over' : '') + '">' + Math.round(h) + '</td><td>' + (na || '') + '</td>';
+    for (let d = 1; d <= ND; d++) {
+      const c = code(p, d);
+      t += '<td class="k ' + (mudou(p, d) ? 'chg ' : '') + (d === day ? 'on ' : '') + (ruim.has(p.id + '_' + d) ? 'bad ' : '') + (isAus(c) ? 'aus' : isOp(c) ? '' : 'of') + '" data-p="' + p.id + '" data-d="' + d + '">' + esc(c === 'F' ? '·' : c === 'X' ? '–' : c) + '</td>';
+    }
+    t += '</tr>';
+  });
+  $('mt').innerHTML = t;
+  const ult = LOG.filter((l) => l.tipo !== 'lancado').slice(0, 30);
+  $('log').innerHTML = ult.map((l) => '<li>' + esc(new Date(l.feito_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' · ' + esc(l.feito_por_nome || '') + ' · ' + esc(l.descricao || '') + (l.desfeito && !String(l.descricao || '').startsWith('Desfeito') ? ' <span class="muted">(desfeito)</span>' : '') + '</li>').filter((x, i, a) => a.indexOf(x) === i).join('') || '<li>Nenhuma alteração ainda.</li>';
+  mostraSync();
+  if (sel !== null) abrirFolha(sel, true);
+  else if (raiaAberta) abrirRaia(raiaAberta);
+}
+
+// ---------- folha de destino ----------
+function abrirFolha(pid, soAtualiza) {
+  const p = P.find((x) => x.id === pid); if (!p) return fecharFolha();
+  sel = pid;
+  const c = code(p, day), aqui = isAus(c) ? 'AUS' : isOff(c) ? 'DISP' : laneOf(c) || 'OUT';
+  $('shT').textContent = nome(p) + ' · dia ' + day + ' (' + dsem(day) + ')';
+  $('shS').textContent = 'Hoje: ' + c + ' – ' + descCode(c) + (mudou(p, day) ? ' (original: ' + base(p, day) + ')' : '') + '. Toque no destino:';
+  const lanes = lanesFor(day).map((l) => ({ ...l, k: naRaia(l.c, day).length }));
+  lanes.sort((a, b) => ((b.need && b.k < b.need) - (a.need && a.k < a.need)));
+  const chips = lanes.map((l) => {
+    const falta = l.need && l.k < l.need;
+    let aviso = '';
+    if (l.c !== 'OUT' && l.c !== 'ADM' && l.c !== aqui) { const ok = podeSer(p, day, l.c); if (ok !== true) aviso = ok; }
+    return '<button class="chip' + (falta ? ' need' : '') + (l.c === aqui ? ' here' : '') + (aviso ? ' warn' : '') + '" data-to="' + esc(l.c) + '"><b>' + esc(l.c) + (l.need ? ' · ' + l.k + '/' + l.need : ' · ' + l.k) + '</b><small>' + esc(aviso || l.n) + '</small></button>';
+  }).join('');
+  $('shC').innerHTML = chips + '<button class="chip' + (aqui === 'DISP' ? ' here' : '') + '" data-to="DISP"><b>Folga</b><small>' + (p.g === 'ASP' ? 'sem serviço' : 'F') + '</small></button><button class="chip' + (aqui === 'AUS' ? ' here' : '') + '" data-to="AUS"><b>Afastamento…</b><small>férias, licença…</small></button><button class="chip" data-to="MES"><b>Mês do militar</b><small>ver/alterar todos os dias</small></button>';
+  $('sheet').hidden = false;
+  if (!soAtualiza) document.querySelectorAll('.c.sel').forEach((x) => x.classList.remove('sel'));
+  document.querySelectorAll('.c[data-id="' + pid + '"]').forEach((x) => x.classList.add('sel'));
+}
+// tocar numa função: quem pode ir para ela (quem está de folga primeiro; regra ferida aparece em vermelho)
+let raiaAberta = null;
+function abrirRaia(k) {
+  if (k === 'OUT' || k === 'ADM') return;
+  const l = lanesFor(day).find((x) => x.c === k); if (!l) return;
+  raiaAberta = k; sel = null;
+  const n = naRaia(k, day).length;
+  $('shT').textContent = l.n + ' · dia ' + day + ' (' + dsem(day) + ')';
+  $('shS').textContent = (l.need ? n + ' de ' + l.need + (n < l.need ? ' – falta ' + (l.need - n) : '') + '. ' : n + ' escalado(s). ') + 'Toque em quem vai para ' + k + ':';
+  const cand = P.filter((p) => p.g !== 'PCS' && isOff(code(p, day)) && (p.g !== 'ASP' || FN[k].asp)).map((p) => ({ p, r: podeSer(p, day, k), h: stats(p)[1] }));
+  const daRaia = (p) => { const t = team(p, day); return t && t[0] === k ? 0 : 1; };
+  cand.sort((a, b) => (a.r !== true) - (b.r !== true) || daRaia(a.p) - daRaia(b.p) || a.h - b.h);
+  $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : equipe(p, day).txt + ' · ' + Math.round(h) + 'h') + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
+  $('sheet').hidden = false;
+}
+function abrirRaiaOutros(k) {
+  const cand = P.filter((p) => p.g !== 'PCS' && !isOff(code(p, day)) && laneOf(code(p, day)) !== k).map((p) => ({ p, r: podeSer(p, day, k) }));
+  $('shC').innerHTML = cand.map(({ p, r }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + ' (' + esc(code(p, day)) + ')</b><small>' + esc(r !== true ? r : 'sai de ' + code(p, day)) + '</small></button>').join('');
+}
+function fecharFolha() { raiaAberta = null; sel = null; $('sheet').hidden = true; document.querySelectorAll('.c.sel').forEach((x) => x.classList.remove('sel')); }
+// motivo curto quando o destino fere uma regra (aparece em vermelho no botão; não impede)
+function podeSer(p, d, c) {
+  const pr = prm(), f = FN[c]; if (!f) return true;
+  const atual = code(p, d), b = base(p, d);
+  if (isAus(atual) || isAus(b)) return 'afastado (' + (isAus(atual) ? atual : b) + ')';
+  const t = tt(c, d);
+  if (t) {
+    const pc = d > 1 ? code(p, d - 1) : '', nc = d < ND ? code(p, d + 1) : '';
+    const tp = tt(pc, d - 1), tn = tt(nc, d + 1);
+    const livres = (x) => FN[x] && FN[x].livre && f.livre;
+    if (tp && FN[pc] && !livres(pc)) { const g = (1440 + mins(t[0]) - span(tp[0], tp[1])[1]) / 60; if (g < pr.D) return 'descanso ' + fmtH(Math.max(0, g)) + ' após ' + pc; }
+    if (tn && FN[nc] && !livres(nc)) { const g = (1440 + mins(tn[0]) - span(t[0], t[1])[1]) / 60; if (g < pr.D) return 'descanso ' + fmtH(Math.max(0, g)) + ' antes de ' + nc; }
+  }
+  const h = stats(p)[1] - horas(p, atual, d) + horas(p, c, d);
+  if (h > pr.H) return 'passa de ' + pr.H + 'h (' + fmtH(h) + ')';
+  if (f.op && !f.livre) { let run = 1; for (let x = d - 1; x >= 1 && isOp(code(p, x)) && !FN[code(p, x)].livre; x--) run++; for (let x = d + 1; x <= ND && isOp(code(p, x)) && !FN[code(p, x)].livre; x++) run++; if (run >= pr.S) return run + ' serviços seguidos'; }
+  return true;
+}
+
+// ---------- aviso depois de mover ----------
+let toastT = null, ultimoAviso = null;
+function mostrarAviso(a) {
+  ultimoAviso = a;
+  const el = $('toast');
+  el.innerHTML = '<b>' + esc(a.titulo) + '</b>' + (a.itens.length ? '<ul>' + a.itens.map((x) => '<li class="' + x.v + '">' + esc(x.t) + '</li>').join('') + '</ul>' : '<div style="margin-top:4px;color:#9be6bd">Sem problemas novos.</div>') + '<div class="acts"><button class="pri" data-a="undo">Desfazer</button><button data-a="x">OK</button></div>';
+  el.hidden = false;
+  clearTimeout(toastT);
+  if (!a.grave) toastT = setTimeout(() => { el.hidden = true; }, 6000);
+}
+function toastErro(t) { mostrarAviso({ titulo: 'Atenção', itens: [{ v: 'alto', t }], grave: true }); }
+function toastInfo(t) { mostrarAviso({ titulo: t, itens: [], grave: false }); }
+
+// ---------- diálogos simples ----------
+let confOk = null;
+function confirmar(tit, txt, ok) { $('dfT').textContent = tit; $('dfS').textContent = txt; confOk = ok; $('dConf').showModal(); }
+$('dfOk').onclick = () => { $('dConf').close(); const f = confOk; confOk = null; if (f) f(); };
+$('dfNo').onclick = () => { $('dConf').close(); confOk = null; };
+let codeCb = null;
+function pedirCodigo(p, d, tit, lista, cb, extra) {
+  $('dcT').textContent = tit + ' – ' + nome(p) + ', dia ' + d;
+  $('dcS').textContent = 'Hoje: ' + code(p, d) + (mudou(p, d) ? ' · original: ' + base(p, d) : '');
+  $('dcC').innerHTML = lista.map((c) => '<button data-c="' + esc(c) + '" class="' + (c === code(p, d) ? 'on' : '') + '" title="' + esc(descCode(c)) + '">' + esc(c) + '</button>').join('');
+  $('dcO').innerHTML = (extra || '') + '<button class="btn" data-x="1">Cancelar</button>';
+  codeCb = cb; $('dCode').showModal();
+}
+$('dcC').onclick = (e) => { const b = e.target.closest('button[data-c]'); if (!b) return; $('dCode').close(); const f = codeCb; codeCb = null; f(b.dataset.c); };
+$('dcO').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { $('dCode').close(); return; } if (b.dataset.go) { $('dCode').close(); day = +b.dataset.go; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } if (b.dataset.mil) { $('dCode').close(); abrirMilitar(+b.dataset.mil); } };
+const todosCodigos = () => [...M.config.funcoes.filter((f) => !f.oculta).map((f) => f.c), 'F', 'F/P', ...Object.keys(AUS)];
+
+// ---------- mês de um militar ----------
+function abrirMilitar(pid) {
+  fecharFolha();
+  const p = P.find((x) => x.id === pid), [s, h] = stats(p);
+  const al = AL.filter((a) => a.p === p);
+  const ops = (d) => { const cur = code(p, d); const l = todosCodigos(); if (p.g === 'ASP') l.push('X'); if (!l.includes(cur)) l.push(cur); return l.map((c) => '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); };
+  const teams = [...new Set(P.flatMap((x) => (x.eq || []).map((e) => e.txt)))].sort();
+  let html = '<h2>' + esc(nome(p)) + '</h2><p class="hint">' + s + ' serviços · ' + fmtH(h) + ' no mês' + (h > prm().H ? ' – <b style="color:var(--bad)">acima de ' + prm().H + 'h</b>' : '') + '</p>';
+  html += '<div class="mrow">' + Array.from({ length: ND }, (_, i) => '<label>' + (i + 1) + ' ' + dsem(i + 1) + '<select data-d="' + (i + 1) + '" class="' + (mudou(p, i + 1) ? 'chg' : '') + '">' + ops(i + 1) + '</select></label>').join('') + '</div>';
+  html += '<h3 style="margin:14px 0 4px;font-size:16px">Equipe / função</h3><div>' + (p.eq || []).map((e, i) => '<div class="drow"><span>' + (i === 0 ? 'Desde o início' : 'A partir do dia ' + e.desde) + ': <b>' + esc(e.txt) + '</b>' + (e.cmt ? ' · comandante' : '') + '</span>' + (i ? '<button class="btn" data-del="' + i + '">Remover</button>' : '') + '</div>').join('') + '</div>';
+  html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
+  html += '<h3 style="margin:14px 0 4px;font-size:16px">Alertas deste militar</h3><ul>' + (al.map((a) => '<li>' + esc(a.t) + '</li>').join('') || '<li>Nenhum.</li>') + '</ul>';
+  $('dmB').innerHTML = html; $('dmB').dataset.p = pid;
+  if (!$('dMil').open) $('dMil').showModal();
+}
+$('dmB').onchange = (e) => {
+  const s = e.target.closest('select[data-d]'); if (!s) return;
+  const pid = +$('dmB').dataset.p, d = +s.dataset.d, p = P.find((x) => x.id === pid), c = s.value;
+  const b = base(p, d), atual = code(p, d);
+  const exec = () => { gravar({ cel: [{ m: pid, d, c }], desc: nome(p) + ': ' + atual + ' → ' + c + ' no dia ' + d, aviso: (antes) => resumoMudanca(p, d, atual, c, laneOf(atual), laneOf(c), antes) }); abrirMilitar(pid); };
+  if ((isAus(b) || isAus(atual)) && !isAus(c) && !isOff(c)) { $('dMil').close(); confirmar('Militar afastado', nome(p) + ' está de ' + AUS_NOME[isAus(atual) ? atual : b] + ' no dia ' + d + '. Escalar em ' + c + ' mesmo assim?', exec); return; }
+  exec();
+};
+$('dmB').onclick = (e) => {
+  const pid = +$('dmB').dataset.p, p = P.find((x) => x.id === pid);
+  const del = e.target.closest('button[data-del]');
+  if (del) { const cfg = structuredClone(M.config); const mp = cfg.militares.find((x) => x.id === pid); mp.eq.splice(+del.dataset.del, 1); gravar({ cfg, desc: nome(p) + ': equipe removida' }); abrirMilitar(pid); return; }
+  if (e.target.id === 'meOk') {
+    const d = Math.max(1, Math.min(ND, +$('meD').value || 1)), txt = $('meT').value.trim(); if (!txt) return;
+    const m = txt.match(/^(RP\d|MPN|MP) Eq (\w+)/i);
+    const x = { desde: d, txt }; if (m) { x.f = m[1].toUpperCase(); x.e = m[2].toUpperCase(); } if ($('meC').checked) x.cmt = true;
+    const cfg = structuredClone(M.config); const mp = cfg.militares.find((y) => y.id === pid);
+    mp.eq = (mp.eq || []).filter((y) => y.desde !== d);
+    mp.eq.push(x); mp.eq.sort((a, b) => a.desde - b.desde);
+    gravar({ cfg, desc: nome(p) + ': equipe "' + txt + '" a partir do dia ' + d + (x.cmt ? ' (comandante)' : '') });
+    abrirMilitar(pid);
+  }
+};
+$('dmX').onclick = () => $('dMil').close();
+
+// ====================================================================================================
+// Eventos do quadro
+// ====================================================================================================
+$('days').onclick = (e) => { const b = e.target.closest('button'); if (b) { day = +b.dataset.d; foco = null; render(); } };
+$('mt').onclick = (e) => {
+  const nm = e.target.closest('td.nm'); if (nm) { abrirMilitar(+nm.dataset.p); return; }
+  const td = e.target.closest('td.k'); if (!td) return;
+  const p = P.find((x) => x.id === +td.dataset.p), d = +td.dataset.d;
+  const l = todosCodigos(); if (p.g === 'ASP') l.push('X');
+  pedirCodigo(p, d, 'Trocar código', l, (c) => {
+    if (c === code(p, d)) return;
+    const b = base(p, d), atual = code(p, d);
+    const exec = () => gravar({ cel: [{ m: p.id, d, c }], desc: nome(p) + ': ' + atual + ' → ' + c + ' no dia ' + d, aviso: (antes) => resumoMudanca(p, d, atual, c, laneOf(atual), laneOf(c), antes) });
+    if ((isAus(b) || isAus(atual)) && !isAus(c) && !isOff(c)) return confirmar('Militar afastado', nome(p) + ' está de ' + AUS_NOME[isAus(atual) ? atual : b] + ' no dia ' + d + '. Escalar em ' + c + ' mesmo assim?', exec);
+    exec();
+  }, '<button class="btn" data-go="' + d + '">Abrir o dia ' + d + '</button><button class="btn" data-mil="' + p.id + '">Mês do militar</button>');
+};
+document.addEventListener('dragstart', (e) => { const c = e.target.closest && e.target.closest('.c'); if (c) { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; } });
+document.addEventListener('dragover', (e) => { const l = e.target.closest && e.target.closest('.lane'); if (l) { e.preventDefault(); l.classList.add('over'); } });
+document.addEventListener('dragleave', (e) => { const l = e.target.closest && e.target.closest('.lane'); if (l) l.classList.remove('over'); });
+document.addEventListener('drop', (e) => { const l = e.target.closest && e.target.closest('.lane'); if (!l) return; e.preventDefault(); l.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id !== '') mover(+id, l.dataset.l); });
+$('app').addEventListener('click', (e) => {
+  const c = e.target.closest('.c');
+  if (c) { const id = +c.dataset.id; if (sel === id) fecharFolha(); else { foco = null; raiaAberta = null; abrirFolha(id); } return; }
+  const l = e.target.closest('.lane');
+  if (l && sel !== null && !e.target.closest('summary')) { mover(sel, l.dataset.l); return; }
+  if (l && sel === null && !['DISP', 'AUS'].includes(l.dataset.l)) abrirRaia(l.dataset.l);
+});
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details.lane')) { pref['open_' + d.dataset.l] = d.open; salvaPref(); } }, true);
+$('shC').onclick = (e) => {
+  if (raiaAberta) { const o = e.target.closest('button[data-outros]'); if (o) { abrirRaiaOutros(raiaAberta); return; } const c = e.target.closest('button[data-pid]'); if (c) { const k = raiaAberta; mover(+c.dataset.pid, k); setTimeout(() => { const l = lanesFor(day).find((x) => x.c === k); if (sel === null && !$('dConf').open && l && l.need && naRaia(k, day).length < l.need) abrirRaia(k); }, 60); } return; }
+  const b = e.target.closest('button[data-to]'); if (!b || sel === null) return; const to = b.dataset.to; if (to === 'MES') { abrirMilitar(sel); return; } mover(sel, to); };
+$('shX').onclick = fecharFolha;
+$('vl').onclick = (e) => { const li = e.target.closest('li[data-i]'); if (!li) return; const a = visiveis(AL)[+li.dataset.i]; if (a.d) day = a.d; foco = a.p ? a.p.id : null; fecharFolha(); render(); const el = foco !== null && document.querySelector('.c[data-id="' + foco + '"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('toast').onclick = (e) => { const b = e.target.closest('button[data-a]'); if (!b) return; $('toast').hidden = true; if (b.dataset.a === 'undo') desfazer(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) fecharFolha(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); desfazer(); } });
+['H', 'S', 'F', 'D'].forEach((k) => { $('p' + k).onchange = () => { const v = +$('p' + k).value; if (!(v >= 0)) return; const cfg = structuredClone(M.config); cfg.prm = { ...prm(), [k]: v }; gravar({ cfg, desc: 'Parâmetro ' + { H: 'limite de horas', S: 'serviços seguidos', F: 'folgas seguidas', D: 'descanso mínimo' }[k] + ' = ' + v }); }; });
+$('pA').onchange = () => { const v = +$('pA').value; if (v >= 1) { prmA = Math.min(v, ND); pref['A_' + M.id] = prmA; salvaPref(); render(); } };
+
+async function desfazer() {
+  await fila;
+  if (pendentes) return;
+  try {
+    const r = await api.desfazer(M.id);
+    if (!r) { toastInfo('Nada seu para desfazer'); return; }
+    await carregarMes(M.id, true);
+    toastInfo('Desfeito: ' + (r.descricao || ''));
+  } catch (e) { toastErro('Não foi possível desfazer: ' + (e.message || e)); }
+}
+$('bUndo').onclick = desfazer;
+
+// ---------- preencher lacunas ----------
+const prefFill = (p) => /POP|Folguista/i.test(equipe(p, day).txt) ? 0 : /Sem equipe/i.test(equipe(p, day).txt) ? 1 : 2;
+$('bFill').onclick = () => { $('fl0').value = Math.max(prmA, 1); $('fl0').max = ND; $('flR').textContent = ''; $('dFill').showModal(); };
+$('flX').onclick = () => $('dFill').close();
+$('flOk').onclick = () => {
+  const d0 = Math.max(1, Math.min(ND, +$('fl0').value || 1)), done = [], fail = [], cel = [];
+  const salvo = { ...CEL };
+  for (let d = d0; d <= ND; d++) lanesFor(d).forEach((l) => {
+    if (!l.need || !FN[l.c] || !tt(l.c, d)) return;
+    let n = naRaia(l.c, d).length;
+    while (n < l.need) {
+      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => prefFill(a) - prefFill(b) || stats(a)[1] - stats(b)[1]);
+      if (!cand.length) { fail.push('Dia ' + d + ': ' + l.n + ' continua com ' + n + ' de ' + l.need); break; }
+      const p = cand[0]; CEL[p.id + '_' + d] = l.c; cel.push({ m: p.id, d, c: l.c }); done.push('Dia ' + d + ': ' + nome(p) + ' → ' + l.c); n++;
+    }
+  });
+  CEL = salvo;
+  if (cel.length) gravar({ cel, desc: 'Preencher lacunas a partir do dia ' + d0 + ' (' + cel.length + ' escalações)' });
+  $('flR').innerHTML = (done.length ? '<b>Preenchido (' + done.length + '):</b><br>' + done.map(esc).join('<br>') : 'Nenhuma lacuna preenchida a partir do dia ' + d0 + '.') + (fail.length ? '<br><b>Sem ninguém dentro das regras:</b><br>' + fail.map(esc).join('<br>') : '');
+};
+
+// ---------- serviços e horários ----------
+let svTab = 'novo';
+function svRender() {
+  $('svTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === svTab));
+  $('svE').textContent = '';
+  if (svTab === 'novo') {
+    $('svB').innerHTML = '<label>Nome<input id="sn" maxlength="50" placeholder="Ex.: Operação Natal Seguro"></label><label>Sigla (aparece na escala)<input id="sc" maxlength="8" placeholder="Ex.: ONS"></label><div class="two"><label>Início<input id="si" type="time" value="07:00"></label><label>Término<input id="sf" type="time" value="17:00"></label></div><div class="two"><label>Mínimo de militares<input id="sm" type="number" min="0" max="20" value="2"></label><label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:30px"><input id="so" type="checkbox" checked style="width:22px;height:22px"> Serviço operacional</label></div><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="sv" type="checkbox" style="width:22px;height:22px"> É viatura (alerta grave com menos de 2)</label><label>Dias<select id="sd"><option value="all">Todos os dias</option><option value="wk">Segunda a sexta</option><option value="we">Sábado e domingo</option><option value="pick">Escolher os dias</option></select></label><div class="pick" id="spk" hidden>' + Array.from({ length: ND }, (_, i) => '<label>' + (i + 1) + '<br>' + dsem(i + 1) + '<input type="checkbox" value="' + (i + 1) + '"></label>').join('') + '</div>';
+    $('svO').innerHTML = '<button class="btn pri" id="svOk">Criar</button><button class="btn" id="svX">Fechar</button>';
+    $('sd').onchange = () => { $('spk').hidden = $('sd').value !== 'pick'; };
+  } else if (svTab === 'hor') {
+    const fs = M.config.funcoes.filter((f) => !f.oculta);
+    $('svB').innerHTML = '<p class="hint">As horas contam a duração mais 10 min por hora entre 23h e 05h.</p>' + fs.map((f) => '<div class="drow" data-c="' + esc(f.c) + '"><span style="flex:1"><b>' + esc(f.c) + '</b> ' + esc(f.n) + '</span>' + (f.ini ? '<input type="time" value="' + f.ini + '" style="width:110px;min-height:40px"><input type="time" value="' + f.fim + '" style="width:110px;min-height:40px"><span style="width:52px">' + fmtH(hrs(f.ini, f.fim)) + '</span>' : '<span>' + fmtH(f.horas || 0) + '</span>') + '<input type="number" min="0" max="20" value="' + (f.min || 0) + '" title="mínimo" style="width:60px;min-height:40px"></div>').join('') + '<p class="hint">Último número = mínimo de militares.</p>';
+    $('svO').innerHTML = '<button class="btn pri" id="svOk">Salvar</button><button class="btn" id="svX">Fechar</button>';
+  } else {
+    const fs = M.config.funcoes.filter((f) => !f.oculta);
+    $('svB').innerHTML = '<p class="hint">Quem estiver escalado no serviço apagado volta para folga (ou para o que estava na escala original). Toque duas vezes para confirmar. Dá para desfazer.</p>' + fs.map((f) => { let k = 0; P.forEach((p) => { for (let d = 1; d <= ND; d++) if (code(p, d) === f.c) k++; }); return '<div class="drow"><span><b>' + esc(f.c) + '</b> – ' + esc(f.n) + '<br><small class="muted">' + k + ' escalação(ões) no mês' + (f.criado ? ' · criado aqui' : '') + '</small></span><button class="btn" data-del="' + esc(f.c) + '">Apagar</button></div>'; }).join('') + (M.config.funcoes.some((f) => f.oculta) ? '<div class="drow"><span>Apagados: ' + esc(M.config.funcoes.filter((f) => f.oculta).map((f) => f.c).join(', ')) + '</span><button class="btn" data-volta="1">Trazer de volta</button></div>' : '');
+    $('svO').innerHTML = '<button class="btn" id="svX">Fechar</button>';
+  }
+}
+$('bSvc').onclick = () => { svRender(); $('dSvc').showModal(); };
+$('svTabs').onclick = (e) => { const b = e.target.closest('button[data-t]'); if (b) { svTab = b.dataset.t; svRender(); } };
+$('svO').onclick = (e) => {
+  if (e.target.id === 'svX') { $('dSvc').close(); return; }
+  if (e.target.id !== 'svOk') return;
+  const cfg = structuredClone(M.config);
+  if (svTab === 'novo') {
+    const c = $('sc').value.trim().toUpperCase().replace(/\s+/g, ''), n = $('sn').value.trim();
+    if (!c || !n) { $('svE').textContent = 'Preencha nome e sigla.'; return; }
+    const existentes = new Set([...RESERVADOS, ...cfg.funcoes.map((f) => f.c), ...P.flatMap((p) => p.base)]);
+    if (existentes.has(c)) { $('svE').textContent = 'A sigla ' + c + ' já existe (ou é código de folga/afastamento). Escolha outra.'; return; }
+    const m = $('sd').value; const ds = Array.from({ length: ND }, (_, i) => i + 1).filter((d) => { const w = new Date(M.ano, M.mes - 1, d).getDay(); return m === 'all' || (m === 'wk' && w >= 1 && w <= 5) || (m === 'we' && (w === 0 || w === 6)) || (m === 'pick' && $('spk').querySelector('input[value="' + d + '"]').checked); });
+    if (!ds.length) { $('svE').textContent = 'Escolha ao menos um dia.'; return; }
+    if (!$('si').value || !$('sf').value) { $('svE').textContent = 'Preencha início e término.'; return; }
+    cfg.funcoes.push({ c, n, ini: $('si').value, fim: $('sf').value, min: Math.max(0, +$('sm').value || 0), op: $('so').checked ? 1 : 0, veic: $('sv').checked ? 1 : 0, dias: ds.length === ND ? undefined : ds, criado: 1 });
+    gravar({ cfg, desc: 'Serviço ' + c + ' criado (' + n + ')' });
+    $('dSvc').close(); toastInfo('Serviço ' + c + ' criado – aparece em ' + ds.length + ' dia(s)');
+  } else if (svTab === 'hor') {
+    let bad = false;
+    $('svB').querySelectorAll('.drow[data-c]').forEach((r) => { const f = cfg.funcoes.find((x) => x.c === r.dataset.c); const i = r.querySelectorAll('input'); if (f.ini) { if (!i[0].value || !i[1].value) bad = true; f.ini = i[0].value; f.fim = i[1].value; } f.min = Math.max(0, +i[i.length - 1].value || 0); });
+    if (bad) { $('svE').textContent = 'Preencha início e fim de todos.'; return; }
+    gravar({ cfg, desc: 'Horários e mínimos alterados' }); $('dSvc').close();
+  }
+};
+$('svB').onclick = (e) => {
+  const v = e.target.closest('button[data-volta]');
+  if (v) { const cfg = structuredClone(M.config); cfg.funcoes.forEach((f) => { delete f.oculta; }); gravar({ cfg, desc: 'Serviços apagados trazidos de volta' }); svRender(); return; }
+  const b = e.target.closest('button[data-del]'); if (!b) return;
+  if (!b.classList.contains('bad')) { $('svB').querySelectorAll('.bad').forEach((x) => { x.classList.remove('bad'); x.textContent = 'Apagar'; }); b.classList.add('bad'); b.textContent = 'Confirmar'; return; }
+  const c = b.dataset.del, cfg = structuredClone(M.config), cel = [];
+  const grupo = (x) => x === c || (FN[x] && FN[x].lane === c);
+  P.forEach((p) => { for (let d = 1; d <= ND; d++) if (grupo(code(p, d))) cel.push({ m: p.id, d, c: grupo(base(p, d)) ? (p.g === 'ASP' ? 'X' : 'F') : null }); });
+  cfg.funcoes.forEach((f) => { if (grupo(f.c)) f.oculta = 1; });
+  gravar({ cel, cfg, desc: 'Serviço ' + c + ' apagado (' + cel.length + ' escalações voltaram)' });
+  svRender();
+};
+
+// ---------- exportar / lançar ----------
+function estadoNoLancamento() {
+  const i = LOG.findIndex((l) => l.tipo === 'lancado');
+  if (i < 0) return null;
+  const st = { ...CEL };
+  LOG.slice(0, i).filter((l) => l.tipo === 'celula').forEach((l) => { const k = l.militar_id + '_' + l.dia; if (l.antes === null || l.antes === undefined) delete st[k]; else st[k] = l.antes; }); // LOG vem do mais novo pro mais velho
+  return { st, em: LOG[i] };
+}
+const exp = (c) => (FN[c] && FN[c].exporta) || c;
+function difLista(de) {
+  const out = [];
+  P.forEach((p) => { for (let d = 1; d <= ND; d++) { const k = p.id + '_' + d, a = de[k] ?? base(p, d), b = code(p, d); if (a !== b) out.push({ d, p, a, b }); } });
+  return out.sort((x, y) => x.d - y.d || P.indexOf(x.p) - P.indexOf(y.p));
+}
+const txtDif = (lst, tit) => tit + '\n' + (lst.length ? lst.map((x) => 'Dia ' + String(x.d).padStart(2, '0') + ' – ' + nome(x.p) + ': ' + exp(x.a) + ' → ' + exp(x.b)).join('\n') : 'Nenhuma alteração.');
+function csvPlanilha() {
+  const rows = [['Militar', 'Função', ...Array.from({ length: ND }, (_, i) => String(i + 1)), 'Serviços', 'Horas']];
+  P.forEach((p) => { const [s, h] = stats(p); rows.push([nome(p), equipe(p, ND).txt, ...Array.from({ length: ND }, (_, i) => exp(code(p, i + 1))), s, h.toFixed(1).replace('.', ',')]); });
+  return rows.map((r) => r.map((x) => /[;"\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(';')).join('\n');
+}
+function baixar(nomeArq, txt) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' })); a.download = nomeArq; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function copiar(txt, tit) {
+  const fallback = () => { $('dtT').textContent = tit; $('dtA').value = txt; $('dTxt').showModal(); $('dtA').select(); };
+  try { if (!navigator.clipboard) return fallback(); navigator.clipboard.writeText(txt).then(() => toastInfo(tit + ': copiado'), fallback); } catch (e) { fallback(); }
+}
+$('dtX').onclick = () => $('dTxt').close();
+function expRender() {
+  const lan = estadoNoLancamento();
+  const desde = lan ? difLista(lan.st) : null, todas = difLista({});
+  const codigosExp = M.config.funcoes.filter((f) => f.exporta).map((f) => f.c + ' sai como ' + f.exporta);
+  $('exB').innerHTML =
+    '<p class="hint">' + (lan ? 'Último lançamento na planilha: ' + new Date(lan.em.feito_em).toLocaleString('pt-BR') + ' por ' + esc(lan.em.feito_por_nome) + '. Desde então: <b>' + desde.length + '</b> alteração(ões).' : 'Ainda não foi marcado nenhum lançamento.') + ' Total de diferenças para a escala original: ' + todas.length + '.</p>' +
+    (codigosExp.length ? '<p class="hint">Códigos convertidos para a planilha: ' + esc(codigosExp.join('; ')) + '.</p>' : '') +
+    '<div class="opts">' + (lan ? '<button class="btn pri" data-x="desde">Copiar alterações desde o lançamento</button>' : '') + '<button class="btn" data-x="todas">Copiar todas as alterações</button><button class="btn" data-x="csv">Baixar escala (.csv)</button><button class="btn" data-x="ccsv">Copiar escala (CSV)</button><button class="btn" data-x="lanc">Marcar como lançado agora</button></div>';
+}
+$('bExp').onclick = () => { expRender(); $('dExp').showModal(); };
+$('exX').onclick = () => $('dExp').close();
+$('exB').onclick = async (e) => {
+  const b = e.target.closest('button[data-x]'); if (!b) return;
+  const x = b.dataset.x;
+  if (x === 'desde') { const l = estadoNoLancamento(); copiar(txtDif(difLista(l.st), 'Alterações desde o último lançamento – ' + M.titulo), 'Alterações'); }
+  if (x === 'todas') copiar(txtDif(difLista({}), 'Alterações na escala – ' + M.titulo), 'Alterações');
+  if (x === 'csv') baixar('Escala ' + M.id + '.csv', csvPlanilha());
+  if (x === 'ccsv') copiar(csvPlanilha(), 'Escala (CSV)');
+  if (x === 'lanc') {
+    if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Toque de novo: confirmar que lançou'; return; }
+    try { await fila; await api.lancado(M.id); await carregarMes(M.id, true); expRender(); toastInfo('Marcado como lançado'); } catch (err) { toastErro('Não foi possível marcar: ' + (err.message || err)); }
+  }
+};
+
+// ---------- mais: restaurar, acessos, importar ----------
+function maisRender() {
+  const adm = S.perfil && S.perfil.is_admin;
+  $('maB').innerHTML = '<div class="drow"><span><b>Restaurar a escala original</b><br><small class="muted">Volta todas as ' + Object.keys(CEL).length + ' células alteradas para a escala original. Dá para desfazer.</small></span><button class="btn" data-x="rst">Restaurar</button></div>' +
+    (adm ? '<div class="drow"><span><b>Acessos à escala</b><br><small class="muted">Quem pode ver e mexer nesta página.</small></span><button class="btn" data-x="acc">Abrir</button></div><div class="drow"><span><b>Importar mês</b><br><small class="muted">Arquivo .json de um mês (gerado pela P3).</small></span><label class="btn" style="display:inline-flex;align-items:center;margin:0">Escolher arquivo<input type="file" accept=".json,application/json" id="impF" hidden></label></div>' : '') +
+    '<div id="maX2"></div>';
+}
+$('bMais').onclick = () => { maisRender(); $('dMais').showModal(); };
+$('maX').onclick = () => $('dMais').close();
+$('maB').onclick = async (e) => {
+  const b = e.target.closest('button[data-x]'); if (!b) return;
+  if (b.dataset.x === 'rst') {
+    if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Confirmar'; return; }
+    const cel = Object.keys(CEL).map((k) => { const [m, d] = k.split('_').map(Number); return { m, d, c: null }; });
+    $('dMais').close(); gravar({ cel, desc: 'Escala original restaurada (' + cel.length + ' células)' }); toastInfo('Escala original restaurada – "Desfazer" volta as alterações');
+  }
+  if (b.dataset.x === 'acc') await acessos();
+};
+async function acessos(msg) {
+  let lst; try { lst = await api.perfis(); } catch (e) { $('maX2').innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; return; }
+  lst.sort((a, b) => (a.is_admin || a.pode_escala) - (b.is_admin || b.pode_escala) || a.nome.localeCompare(b.nome));
+  $('maX2').innerHTML = '<h3 style="margin:14px 0 4px">Acessos à escala</h3>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '<p class="hint">A pessoa entra uma vez com a conta Google nesta página e preenche o cadastro; depois aparece aqui. Liberar a escala não dá acesso à RPPM, e vice-versa.</p>' +
+    lst.map((p) => '<div class="drow"><span><b>' + esc(p.nome) + '</b><br><small class="muted">' + esc(p.cargo) + ' · ' + esc(p.cidade) + (p.aprovado ? ' · RPPM aprovado' : '') + '</small></span>' + (p.is_admin ? '<span class="muted">admin</span>' : '<button class="btn' + (p.pode_escala ? '' : ' pri') + '" data-uid="' + p.user_id + '" data-v="' + (!p.pode_escala) + '">' + (p.pode_escala ? 'Bloquear' : 'Liberar') + '</button>') + '</div>').join('');
+}
+$('maB').addEventListener('click', async (e) => { const b = e.target.closest('button[data-uid]'); if (!b) return; b.disabled = true; try { await api.setEscala(b.dataset.uid, b.dataset.v === 'true'); await acessos(); } catch (err) { await acessos(err.message || String(err)); } });
+$('maB').addEventListener('change', async (e) => {
+  if (e.target.id !== 'impF' || !e.target.files[0]) return;
+  try {
+    const o = JSON.parse(await e.target.files[0].text());
+    if (!o.id || !o.config || !Array.isArray(o.config.militares) || !Array.isArray(o.config.funcoes)) throw new Error('arquivo não é de escala');
+    const ex = (await api.meses()).some((m) => m.id === o.id);
+    const go = async () => { try { await api.importar(o, ex); $('dMais').close(); await iniciarMeses(o.id); toastInfo('Mês importado: ' + o.titulo); } catch (err) { toastErro('Importação falhou: ' + (err.message || err)); } };
+    $('dMais').close();
+    confirmar('Importar mês', (ex ? 'O mês ' + o.titulo + ' JÁ EXISTE e será substituído (as alterações feitas nele somem). ' : 'Importar ' + o.titulo + ' com ' + o.config.militares.length + ' militares? ') + 'Continuar?', go);
+  } catch (err) { toastErro('Arquivo inválido: ' + (err.message || err)); }
+});
+
+// ====================================================================================================
+// Entrada: login, cadastro, liberação, carga do mês
+// ====================================================================================================
+function gate(html) { $('app').hidden = true; $('sheet').hidden = true; $('gate').hidden = false; $('gate').innerHTML = '<h1>Escala – 70º BPM</h1>' + html; }
+async function iniciar() {
+  try { S = await api.sessao(); } catch (e) { gate('<p class="err">Erro ao verificar o login: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
+  if (!S.user) { gate('<p>Página restrita. Entre com a sua conta Google.</p><button class="btn pri" id="gIn">Entrar com Google</button><p class="hint">Em construção – acesso liberado pelo Chefe da P3.</p>'); $('gIn').onclick = () => api.login(); return; }
+  if (!S.perfil) {
+    gate('<p>Primeiro acesso: preencha seu cadastro. Depois o Chefe da P3 libera a escala para você.</p><label>Nome de guerra com posto/graduação<input id="gN" placeholder="Ex.: Sd Fulano"></label><label>Função<select id="gC">' + CARGOS.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select></label><label>Cidade<input id="gCi" value="Araçuaí"></label><p class="err" id="gE"></p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="gOk">Enviar cadastro</button><button class="btn" id="gOut">Sair</button></div>');
+    $('gOut').onclick = async () => { await api.sair(); iniciar(); };
+    $('gOk').onclick = async () => { const n = $('gN').value.trim(), c = $('gC').value, ci = $('gCi').value.trim(); if (!n || !ci) { $('gE').textContent = 'Preencha nome e cidade.'; return; } $('gOk').disabled = true; try { await api.cadastrar(S.user.id, n, c, ci); iniciar(); } catch (e) { $('gE').textContent = e.message || String(e); $('gOk').disabled = false; } };
+    return;
+  }
+  if (!S.perfil.is_admin && !S.perfil.pode_escala) { gate('<p><b>' + esc(S.perfil.nome) + '</b>, seu cadastro está feito. Falta o Chefe da P3 liberar a escala para você.</p><div style="display:flex;gap:8px"><button class="btn pri" onclick="location.reload()">Já liberou? Recarregar</button><button class="btn" id="gOut">Sair</button></div>'); $('gOut').onclick = async () => { await api.sair(); iniciar(); }; return; }
+  await iniciarMeses(new URLSearchParams(location.search).get('mes') || pref.mes);
+}
+async function iniciarMeses(prefId) {
+  let ms; try { ms = await api.meses(); } catch (e) { gate('<p class="err">Erro ao listar os meses: ' + esc(e.message || e) + '</p>'); return; }
+  if (!ms.length) {
+    gate('<p>Nenhum mês de escala no sistema ainda.</p>' + (S.perfil.is_admin ? '<label class="btn pri" style="display:inline-flex;align-items:center">Importar mês (.json)<input type="file" accept=".json" id="gImp" hidden></label>' : '<p class="hint">Aguarde a P3 importar o mês.</p>'));
+    const f = $('gImp'); if (f) f.onchange = async () => { try { const o = JSON.parse(await f.files[0].text()); await api.importar(o, false); iniciarMeses(o.id); } catch (e) { toastErro('Importação falhou: ' + (e.message || e)); } };
+    return;
+  }
+  $('mesSel').innerHTML = ms.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.titulo) + '</option>').join('');
+  const id = ms.some((m) => m.id === prefId) ? prefId : ms[0].id;
+  $('mesSel').value = id;
+  $('who').innerHTML = esc(S.perfil.nome) + '<button id="bOut">Sair</button>';
+  $('bOut').onclick = async () => { await api.sair(); location.reload(); };
+  await carregarMes(id);
+}
+$('mesSel').onchange = () => { day = 0; carregarMes($('mesSel').value); };
+async function carregarMes(id, silencioso) {
+  if (!silencioso) { $('gate').hidden = false; $('gate').innerHTML = '<h1>Escala – 70º BPM</h1><p class="muted">Carregando a escala…</p>'; }
+  let r; try { r = await api.carregar(id); } catch (e) { gate('<p class="err">Erro ao carregar: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
+  M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log;
+  montar();
+  pref.mes = id; salvaPref();
+  $('gate').hidden = true; $('app').hidden = false;
+  render();
+  if (desassinar && desassinar.id !== id) { desassinar.fn(); desassinar = null; }
+  if (!desassinar && api.assinar) {
+    const fn = api.assinar(id, (novo) => { if (novo.feito_por !== (S.user && S.user.id)) { agendarRecarga(800); toastInfo('Escala atualizada por ' + (novo.feito_por_nome || 'outro usuário')); } });
+    desassinar = { id, fn };
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && M && !pendentes) agendarRecarga(300); });
+// o supabase-js manda SIGNED_IN de novo quando a aba volta a ficar visível: só recomeça se a pessoa mudou de fato
+if (api.onAuth) api.onAuth((ev, session) => { const novo = session && session.user ? session.user.id : null; if ((S.user ? S.user.id : null) !== novo) iniciar(); });
+
+window.__esc = { get M() { return M; }, get CEL() { return CEL; }, get AL() { return AL; }, get P() { return P; }, get day() { return day; }, set day(v) { day = v; render(); }, code, base, mover, render, alertas, podeSer, csvPlanilha, difLista, estadoNoLancamento, fila: () => fila };
+iniciar();
+})();
+</script>
+</body>
+</html>
