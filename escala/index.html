@@ -235,6 +235,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
   <h2 id="bhT">Banco de horas</h2>
   <p>Ligado à escala: muda na hora a cada alteração. Banco = horas do mês (projeção até o último dia, com a escala lançada) − previsto + saldo do mês anterior. Horas: duração do serviço + 10 min por hora entre 23h e 05h; afastamentos contam 5h20 por dia.</p>
   <div class="bar"><button class="btn" id="bhPrint">Imprimir / PDF</button><button class="btn" id="bhCopy">Copiar resumo (WhatsApp)</button><label style="display:flex;gap:6px;align-items:center;font-size:14px">Calcular até o dia <input id="bhAte" type="number" min="1" max="31" style="width:64px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 8px"></label></div>
+  <div id="bhFech"></div>
   <div class="bhCards" id="bhCards"></div>
   <div id="bhB"></div>
 </section>
@@ -302,7 +303,7 @@ function apiSupabase() {
       return { mes, cel, log };
     },
     async aplicar(id, cel, cfg, versao, desc) { return chk(await sb.rpc('escala_aplicar', { p_mes: id, p_celulas: cel, p_config: cfg, p_versao: versao, p_descricao: desc })); },
-    async desfazer(id) { return chk(await sb.rpc('escala_desfazer', { p_mes: id })); },
+    async desfazer(id, lote) { return chk(await sb.rpc('escala_desfazer', lote ? { p_mes: id, p_lote: lote } : { p_mes: id })); },
     async lancado(id) { chk(await sb.rpc('escala_marcar_lancado', { p_mes: id })); },
     async importar(o, subst) { chk(await sb.rpc('escala_importar', { p_id: o.id, p_titulo: o.titulo, p_ano: o.ano, p_mes: o.mes, p_config: o.config, p_celulas: o.celulas || [], p_substituir: !!subst })); },
     async perfis() { return chk(await sb.from('perfis').select('user_id,nome,cargo,cidade,aprovado,is_admin,pode_escala').order('nome')); },
@@ -320,6 +321,12 @@ const AUS_NOME = { FE: 'férias', LI: 'licença', SAUDE: 'saúde', TR: 'treiname
 const FOLGA = ['F', 'F/P', 'X', ''];
 const RESERVADOS = ['-', 'F', 'F/P', 'X', 'DISP', 'AUS', 'OUT', ...Object.keys(AUS)];
 const GRAD = /Sgt|Cb|Ten|Cap|Asp|Sub|Maj|Cel/;
+// precedência hierárquica (menor = mais antigo); empate no posto: quem tem a marca de comandante da equipe
+const RANKS = [/Cel/, /Ten ?Cel/, /Maj/, /Cap/, /1º ?Ten/, /2º ?Ten/, /Asp/, /Sub/, /1º ?Sgt/, /2º ?Sgt/, /3º ?Sgt/, /Cb/];
+const rankOf = (p) => { if (/Ten ?Cel/.test(p.pg)) return 1; const i = RANKS.findIndex((r) => r.test(p.pg)); return i < 0 ? 99 : i; };
+const ehGrad = (p) => GRAD.test(p.pg);
+// comandante da guarnição no dia: o mais antigo; entre iguais, o marcado como comandante da equipe
+const cmtDa = (l, d, lista) => (lista || naRaia(l, d)).slice().sort((a, b) => rankOf(a) - rankOf(b) || ehCmt(b, d, l) - ehCmt(a, d, l))[0];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -335,6 +342,8 @@ const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 // Estado
 // ====================================================================================================
 let S = { user: null, perfil: null };
+const ADM = () => !!(S.perfil && S.perfil.is_admin);
+const meu = (l) => !!(S.user && l.feito_por === S.user.id);
 let M = null;        // { id, titulo, ano, mes, config, versao }
 let CEL = {};        // 'militar_dia' -> código (só o que difere da base)
 let LOG = [];        // histórico (mais novo primeiro)
@@ -479,7 +488,11 @@ function alertas() {
       else if (n < l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' de ' + l.need, 'cob:' + l.c);
       if (l.need && n > l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?', 'exc:' + l.c);
       if (f && f.asp && n && !inl.some((p) => p.g === 'ASP')) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem aspirante comandante', 'asp:' + l.c);
-      if (f && f.cmt && n && !inl.some((p) => ehCmt(p, d, l.c) || GRAD.test(p.pg))) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem comandante definido (' + inl.map(nome).join(', ') + ')', 'cmt:' + l.c);
+      if (f && f.cmt && n && !inl.some(ehGrad)) {
+        const sdc = inl.find((p) => ehCmt(p, d, l.c));
+        if (sdc) add('medio', sdc, d, 'Dia ' + d + ': ' + l.n + ' comandada por soldado (' + nome(sdc) + ') – exceção, só com autorização do Cmt Pel', 'cmt:' + l.c);
+        else add('alto', null, d, 'Dia ' + d + ': ' + l.n + ' sem graduado para comandar (' + inl.map(nome).join(', ') + ')', 'cmt:' + l.c);
+      }
     });
     VEIC().forEach((l) => {
       const { e, miss, cov } = crew(l, d);
@@ -495,7 +508,11 @@ const visiveis = (A) => A.filter((a) => !a.d || a.d >= prmA);
 // ====================================================================================================
 // Gravação: aplica na tela na hora (otimista) e grava no banco em fila; se o banco recusar, volta.
 // ====================================================================================================
-function gravar({ cel = [], cfg = null, desc, aviso = null }) {
+function gravar({ cel = [], cfg = null, desc, aviso = null, fechamento = false }) {
+  if (M.config.fechado && !fechamento) {
+    if (!ADM()) { toastErro('Este mês foi fechado por ' + (M.config.fechado.por || 'o administrador') + '. Só o administrador altera.'); return; }
+    setTimeout(() => toastInfo('Mês já fechado: depois de alterar, faça o fechamento de novo para atualizar os saldos do mês seguinte.'), 1500);
+  }
   const antesCEL = { ...CEL }, antesCfg = M.config, antesAL = AL;
   cel.forEach(({ m, d, c }) => { const p = P.find((x) => x.id === m); if (c === null || c === base(p, d)) delete CEL[m + '_' + d]; else CEL[m + '_' + d] = c; });
   const celEnvio = cel.map(({ m, d, c }) => { const p = P.find((x) => x.id === m); return { m, d, c: c === null || c === base(p, d) ? null : c }; });
@@ -577,7 +594,7 @@ function card(p, lk) {
   const c = code(p, day), [s, h] = stats(p), e = equipe(p, day);
   const na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
   let tag = '';
-  if (lk && FN[lk] && FN[lk].cmt && ehCmt(p, day, lk)) tag += '<em class="cmt">cmt</em>';
+  if (lk && FN[lk] && FN[lk].cmt && (ehGrad(p) || ehCmt(p, day, lk)) && cmtDa(lk, day) === p) tag += '<em class="cmt">cmt</em>';
   if (lk && CR[lk] && CR[lk].cov.includes(p)) tag += '<em>cobrindo</em>';
   if (isAus(c)) tag += '<em class="aus">' + esc(c) + '</em>';
   else if (lk === 'OUT' || c === 'F/P' || c === 'ADMQ' || c === 'X') tag += '<em>' + esc(c === 'ADMQ' ? '½' : c === 'X' ? 'Asp' : c) + '</em>';
@@ -619,7 +636,7 @@ function render() {
   const GT = { alto: 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
   let lastV = '';
   $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + '</li>').join('') || '<li>Nenhum alerta.</li>';
-  const pr = prm(); ['H', 'S', 'F', 'D'].forEach((k) => { const el = $('p' + k); if (document.activeElement !== el) el.value = pr[k]; });
+  const pr = prm(); ['H', 'S', 'F', 'D'].forEach((k) => { const el = $('p' + k); if (document.activeElement !== el) el.value = pr[k]; el.disabled = !ADM(); el.title = ADM() ? '' : 'Só o administrador altera'; });
   if (document.activeElement !== $('pA')) $('pA').value = prmA;
   $('pA').max = ND;
   $('pool').innerHTML = lane('DISP', 'Disponíveis – folga', 0, by.DISP || [], 'Ninguém de folga', '', true) + lane('AUS', 'Afastados', 0, by.AUS || [], 'Ninguém afastado', '', true);
@@ -639,7 +656,8 @@ function render() {
   });
   $('mt').innerHTML = t;
   const ult = LOG.filter((l) => l.tipo !== 'lancado').slice(0, 30);
-  $('log').innerHTML = ult.map((l) => '<li>' + esc(new Date(l.feito_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' · ' + esc(l.feito_por_nome || '') + ' · ' + esc(l.descricao || '') + (l.desfeito && !String(l.descricao || '').startsWith('Desfeito') ? ' <span class="muted">(desfeito)</span>' : '') + '</li>').filter((x, i, a) => a.indexOf(x) === i).join('') || '<li>Nenhuma alteração ainda.</li>';
+  const vistos = new Set();
+  $('log').innerHTML = ult.filter((l) => { if (vistos.has(l.lote)) return false; vistos.add(l.lote); return true; }).map((l) => '<li>' + esc(new Date(l.feito_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' · ' + esc(l.feito_por_nome || '') + ' · ' + esc(l.descricao || '') + (l.desfeito ? (String(l.descricao || '').startsWith('Desfeito') ? '' : ' <span class="muted">(desfeito)</span>') : (ADM() || meu(l) ? ' <button class="btn" style="min-height:30px;padding:2px 10px;font-size:13px" data-undo="' + esc(l.lote) + '">Desfazer esta</button>' : '')) + '</li>').join('') || '<li>Nenhuma alteração ainda.</li>';
   const pmx = proxMes(), idProx = M.id.replace(/\d{4}-\d{2}$/, pmx.ano + '-' + String(pmx.mes).padStart(2, '0'));
   $('bNovo').textContent = MESES.some((m) => m.id === idProx) ? 'Abrir ' + pmx.nome + ' (já criado)' : 'Criar escala de ' + pmx.nome;
   $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
@@ -673,6 +691,12 @@ function dicaFim(p) {
 }
 function renderBanco() {
   const ate = Math.min(ND, bhAte || ND);
+  { const pm = proxMes(), idProx = M.id.replace(/\d{4}-\d{2}$/, pm.ano + '-' + String(pm.mes).padStart(2, '0')), temProx = MESES.some((m) => m.id === idProx);
+    const ant = M.mes === 1 ? NOME_MES[11] : NOME_MES[M.mes - 2];
+    $('bhFech').innerHTML = (M.config.saldoProvisorio ? '<div class="rec" style="margin-bottom:10px">⚠ <b>Saldo anterior provisório:</b> calculado quando este mês foi criado. Será atualizado quando ' + ant + ' for fechado.</div>' : '') +
+      (M.config.fechado ? '<div class="rec" style="margin-bottom:10px">🔒 <b>Mês fechado</b> por ' + esc(M.config.fechado.por || '') + ' em ' + esc(new Date(M.config.fechado.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '. Só o administrador altera.</div>' : '') +
+      (ADM() && temProx ? '<div class="bar"><button class="btn pri" id="bhFechar" data-prox="' + idProx + '">' + (M.config.fechado ? 'Refazer fechamento' : 'Fechar ' + NOME_MES[M.mes - 1]) + ' e levar os saldos para ' + pm.nome + '</button></div>' : '');
+  }
   $('bhT').textContent = 'Banco de horas – ' + M.titulo + (ate < ND ? ' (até o dia ' + ate + ')' : ' (projeção até o dia ' + ND + ' – recalcula a cada mudança na escala)');
   if (document.activeElement !== $('bhAte')) $('bhAte').value = ate;
   const lin = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate), h: horasAte(p, ate), fora: foraRanking(p), g: grupoDe(p) }));
@@ -720,7 +744,7 @@ function renderHist() {
     bar = '<label style="display:flex;gap:6px;align-items:center;font-size:14px">Dia <select id="hiD">' + Array.from({ length: ND }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === d ? ' selected' : '') + '>' + (i + 1) + ' ' + dsem(i + 1) + '</option>').join('') + '</select></label><button class="btn" id="hiPrint">Imprimir / PDF</button>';
     const por = {}; ativos.forEach((p) => { const c = code(p, d); if (isFora(c)) return; const k = isOp(c) ? c : isAus(c) ? 'AUS' : isOff(c) ? 'DISP' : c; (por[k] = por[k] || []).push(p); });
     h += '<h3>' + dsem(d) + ', ' + d + '/' + String(M.mes).padStart(2, '0') + ' – quem trabalhou</h3><table><tr><th>Serviço</th><th>Horário</th><th>Militares</th></tr>';
-    M.config.funcoes.filter((f) => por[f.c]).forEach((f) => { const t = tt(f.c, d); h += '<tr><td><b>' + esc(f.c) + '</b><br><small class="muted">' + esc(f.n) + '</small></td><td>' + (t ? t[0] + '–' + t[1] : '') + '</td><td>' + por[f.c].map((p) => esc(nome(p)) + (mudou(p, d) ? ' <small style="color:var(--warn)">(alterado)</small>' : '')).join('<br>') + '</td></tr>'; });
+    M.config.funcoes.filter((f) => por[f.c]).forEach((f) => { const t = tt(f.c, d); h += '<tr><td><b>' + esc(f.c) + '</b><br><small class="muted">' + esc(f.n) + '</small></td><td>' + (t ? t[0] + '–' + t[1] : '') + '</td><td>' + por[f.c].map((p) => esc(nome(p)) + (mudou(p, d) ? ' <small style="color:var(--orx)">(alterado)</small>' : '')).join('<br>') + '</td></tr>'; });
     h += '</table>';
     if (por.AUS) h += '<p><b>Afastados:</b> ' + por.AUS.map((p) => esc(nome(p)) + ' (' + esc(AUS_NOME[code(p, d)] || code(p, d)) + ')').join(', ') + '</p>';
     if (por.DISP) h += '<p><b>De folga:</b> ' + por.DISP.map((p) => esc(nome(p))).join(', ') + '</p>';
@@ -736,7 +760,7 @@ function renderHist() {
     h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + r.s + '</b>serviços</div><div style="background:#2b4c7e"><b>' + fmtH(r.h) + '</b>horas no mês</div><div style="background:' + (bancoMin(p) < -600 ? '#c62828' : bancoMin(p) > 60 ? '#2e7d55' : '#b7791f') + '"><b>' + fmtBH(bancoMin(p)) + '</b>banco no fim do mês</div></div>';
     if (dica) h += '<p><b>Banco de horas:</b> ' + esc(dica) + '</p>';
     h += '<table><tr><td>Serviços noturnos</td><td class="n">' + r.noite + '</td></tr><tr><td>Serviços em sábado/domingo</td><td class="n">' + r.fds + '</td></tr><tr><td>Folgas</td><td class="n">' + r.folga + '</td></tr><tr><td>Maior sequência de serviços seguidos</td><td class="n">' + r.seq + (r.seq > 1 ? ' (a partir do dia ' + r.seqDe + ')' : '') + '</td></tr><tr><td>Afastamentos</td><td class="n">' + (Object.entries(r.aus).map(([c, n]) => n + ' ' + (AUS_NOME[c] || c)).join(', ') || '—') + '</td></tr><tr><td>Funções</td><td class="n">' + Object.entries(r.fn).sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' ×' + n).join(', ') + '</td></tr><tr><td>Com quem mais trabalhou</td><td class="n">' + Object.entries(r.par).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => esc(nome(pid2(+id))) + ' ×' + n).join(', ') + '</td></tr><tr><td>Alterações na escala dele</td><td class="n">' + r.alt + '</td></tr></table>';
-    h += '<h3>Dia a dia</h3><div class="scroll" style="max-height:none"><table><tr><th>Dia</th><th>Serviço</th><th>Horas</th></tr>' + Array.from({ length: ND }, (_, i) => { const d = i + 1, c = code(p, d), hh = horas(p, c, d); return '<tr' + (d === day ? ' style="background:var(--card)"' : '') + '><td>' + d + ' ' + dsem(d) + '</td><td><b>' + esc(c) + '</b> <small class="muted">' + esc(descCode(c)) + '</small>' + (mudou(p, d) ? ' <small style="color:var(--warn)">(alterado)</small>' : '') + '</td><td class="n">' + (hh ? fmtH(hh) : '') + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<h3>Dia a dia</h3><div class="scroll" style="max-height:none"><table><tr><th>Dia</th><th>Serviço</th><th>Horas</th></tr>' + Array.from({ length: ND }, (_, i) => { const d = i + 1, c = code(p, d), hh = horas(p, c, d); return '<tr' + (d === day ? ' style="background:var(--card)"' : '') + '><td>' + d + ' ' + dsem(d) + '</td><td><b>' + esc(c) + '</b> <small class="muted">' + esc(descCode(c)) + '</small>' + (mudou(p, d) ? ' <small style="color:var(--orx)">(alterado)</small>' : '') + '</td><td class="n">' + (hh ? fmtH(hh) : '') + '</td></tr>'; }).join('') + '</table></div>';
     const lg = logCel().filter((l) => l.militar_id === p.id);
     if (lg.length) h += '<h3 style="border-color:var(--line)">Histórico de alterações</h3><ul>' + lg.map((l) => '<li>' + esc(quando(l)) + ' · ' + esc(l.feito_por_nome || '') + ' · dia ' + l.dia + ': ' + esc((l.antes ?? base(p, l.dia)) + ' → ' + (l.depois ?? base(p, l.dia))) + '</li>').join('') + '</ul>';
   } else {
@@ -789,6 +813,7 @@ function textoBanco() {
 $('abas').onclick = (e) => { const b = e.target.closest('button[data-aba]'); if (!b) return; aba = b.dataset.aba; fecharFolha(); render(); window.scrollTo({ top: 0 }); };
 $('bhB').onclick = (e) => {
   const sd = e.target.closest('td[data-saldo]');
+  if (sd && !ADM()) { toastInfo('Só o administrador altera o saldo do banco de horas.'); return; }
   if (sd) {
     const p = P.find((x) => x.id === +sd.dataset.saldo);
     $('dfT').textContent = 'Saldo do mês anterior – ' + nome(p);
@@ -800,6 +825,25 @@ $('bhB').onclick = (e) => {
 };
 $('bhAte').onchange = () => { const v = +$('bhAte').value; bhAte = v >= 1 ? Math.min(v, ND) : null; renderBanco(); };
 $('bhPrint').onclick = () => window.print();
+$('bhFech').onclick = (e) => {
+  const b = e.target.closest('#bhFechar'); if (!b) return;
+  const idProx = b.dataset.prox, pm = proxMes();
+  $('dfT').textContent = 'Fechar ' + NOME_MES[M.mes - 1] + '?';
+  $('dfS').innerHTML = '<p>O banco final de cada militar (como está agora na escala) vira o <b>saldo anterior</b> de ' + pm.nome + '. ' + NOME_MES[M.mes - 1] + ' fica travado: só o administrador altera.</p><p class="hint">Se mudar algo depois, é só fechar de novo.</p>';
+  confOk = async () => {
+    try {
+      await fila;
+      const r = await api.carregar(idProx), cfg = structuredClone(r.mes.config); let n = 0;
+      cfg.militares.forEach((m) => { const p = P.find((x) => x.id === m.id); if (p) { m.saldoAnt = bancoMin(p); n++; } });
+      cfg.saldoProvisorio = false; cfg.saldoDe = M.id;
+      await api.aplicar(idProx, [], cfg, r.mes.versao, 'Saldos trazidos do fechamento de ' + NOME_MES[M.mes - 1] + ' (' + n + ' militares)');
+      const c2 = structuredClone(M.config); c2.fechado = { em: new Date().toISOString(), por: (S.perfil && S.perfil.nome) || '' };
+      gravar({ cfg: c2, desc: 'Mês fechado – saldos levados para ' + pm.nome, fechamento: true });
+      toastInfo(NOME_MES[M.mes - 1] + ' fechado: ' + n + ' saldos levados para ' + pm.nome);
+    } catch (err) { toastErro('Não foi possível fechar: ' + (err.message || err)); }
+  };
+  $('dConf').showModal();
+};
 $('bhCopy').onclick = () => copiar(textoBanco(), 'Banco de horas');
 
 // ---------- folha de destino ----------
@@ -832,8 +876,9 @@ function abrirRaia(k) {
   $('shT').textContent = l.n + ' · dia ' + day + ' (' + dsem(day) + ')';
   $('shS').textContent = (l.need ? n + ' de ' + l.need + (n < l.need ? ' – falta ' + (l.need - n) : '') + '. ' : n + ' escalado(s). ') + 'Toque em quem vai para ' + k + ':';
   const cand = P.filter((p) => p.g !== 'PCS' && isOff(code(p, day)) && (p.g !== 'ASP' || FN[k].asp)).map((p) => ({ p, r: podeSer(p, day, k), h: stats(p)[1] }));
-  cand.sort((a, b) => (a.r !== true) - (b.r !== true) || ordemGrupo(a.p, day, k) - ordemGrupo(b.p, day, k) || bancoMin(a.p) - bancoMin(b.p)); // no mesmo grupo, quem deve mais horas primeiro
-  $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : ROTULO_ORDEM[ordemGrupo(p, day, k)] + ' · ' + grupoDe(p) + ' · banco ' + fmtBH(bancoMin(p))) + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
+  const faltaCmt = FN[k] && FN[k].cmt && !naRaia(k, day).some(ehGrad), resolve = (p) => faltaCmt && ehGrad(p) ? 0 : 1;
+  cand.sort((a, b) => (a.r !== true) - (b.r !== true) || resolve(a.p) - resolve(b.p) || ordemGrupo(a.p, day, k) - ordemGrupo(b.p, day, k) || bancoMin(a.p) - bancoMin(b.p)); // no mesmo grupo, quem deve mais horas primeiro
+  $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : (faltaCmt && ehGrad(p) ? 'resolve o comandante · ' : '') + ROTULO_ORDEM[ordemGrupo(p, day, k)] + ' · ' + grupoDe(p) + ' · banco ' + fmtBH(bancoMin(p))) + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
   $('sheet').hidden = false;
 }
 function abrirRaiaOutros(k) {
@@ -1006,17 +1051,18 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('shee
 ['H', 'S', 'F', 'D'].forEach((k) => { $('p' + k).onchange = () => { const v = +$('p' + k).value; if (!(v >= 0)) return; const cfg = structuredClone(M.config); cfg.prm = { ...prm(), [k]: v }; gravar({ cfg, desc: 'Parâmetro ' + { H: 'limite de horas', S: 'serviços seguidos', F: 'folgas seguidas', D: 'descanso mínimo' }[k] + ' = ' + v }); }; });
 $('pA').onchange = () => { const v = +$('pA').value; if (v >= 1) { prmA = Math.min(v, ND); pref['A_' + M.id] = prmA; salvaPref(); render(); } };
 
-async function desfazer() {
+async function desfazer(lote) {
   await fila;
   if (pendentes) return;
   try {
-    const r = await api.desfazer(M.id);
+    const r = await api.desfazer(M.id, typeof lote === 'string' ? lote : undefined);
     if (!r) { toastInfo('Nada seu para desfazer'); return; }
     await carregarMes(M.id, true);
-    toastInfo('Desfeito: ' + (r.descricao || ''));
+    toastInfo('Desfeito: ' + (r.descricao || '') + (r.preservadas ? ' – ' + r.preservadas + ' dia(s) não voltaram porque foram alterados depois por outra pessoa' : ''));
   } catch (e) { toastErro('Não foi possível desfazer: ' + (e.message || e)); }
 }
-$('bUndo').onclick = desfazer;
+$('bUndo').onclick = () => desfazer();
+$('log').onclick = (e) => { const b = e.target.closest('button[data-undo]'); if (!b) return; const l = LOG.find((x) => x.lote === b.dataset.undo); $('dfT').textContent = 'Desfazer esta alteração?'; $('dfS').innerHTML = '<p>' + esc((l && l.feito_por_nome) || '') + ' · ' + esc((l && l.descricao) || '') + '</p><p class="hint">Dias que outra pessoa mudou depois não são mexidos.</p>'; confOk = () => desfazer(b.dataset.undo); $('dConf').showModal(); };
 
 // ---------- preencher lacunas ----------
 const prefFill = (p) => /POP|Folguista/i.test(equipe(p, day).txt) ? 0 : /Sem equipe/i.test(equipe(p, day).txt) ? 1 : 2;
@@ -1026,7 +1072,7 @@ let plano = [];
 $('flOk').onclick = () => {
   if (plano.length && $('flOk').dataset.fase === 'aplicar') {
     const marcados = [...$('flR').querySelectorAll('input[data-i]:checked')].map((x) => plano[+x.dataset.i]);
-    if (marcados.length) gravar({ cel: marcados.map(({ p, d, c }) => ({ m: p.id, d, c })), desc: 'Preencher lacunas (' + marcados.length + ' escalações)' });
+    if (marcados.length) gravar({ cel: marcados.flatMap(({ p, d, c, sai }) => [{ m: p.id, d, c }, ...(sai ? [{ m: sai.id, d, c: 'F' }] : [])]), desc: 'Preencher lacunas (' + marcados.length + ' escalações)' });
     $('dFill').close(); toastInfo(marcados.length + ' escalação(ões) aplicada(s) – "Desfazer" volta todas'); plano = []; return;
   }
   const d0 = Math.max(1, Math.min(ND, +$('fl0').value || 1)), fail = [];
@@ -1035,12 +1081,23 @@ $('flOk').onclick = () => {
     const f = FN[l.c]; if (!l.need || !f || !tt(l.c, d)) return;
     let n = naRaia(l.c, d).length;
     while (n < l.need) {
-      const temCmt = naRaia(l.c, d).some((p) => ehCmt(p, d, l.c) || GRAD.test(p.pg));
+      const temCmt = naRaia(l.c, d).some(ehGrad);
       const daEquipe = (p) => { const t = team(p, d); return t && t[0] === l.c ? 0 : 1; };
-      const precisaCmt = (p) => (f.cmt && !temCmt && !(GRAD.test(p.pg) || ehCmt(p, d, l.c))) ? 1 : 0;
-      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || precisaCmt(a) - precisaCmt(b) || prefFill(a) - prefFill(b) || bancoMin(a) - bancoMin(b));
+      const precisaCmt = (p) => (f.cmt && !temCmt && !ehGrad(p)) ? 1 : 0;
+      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => precisaCmt(a) - precisaCmt(b) || ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || prefFill(a) - prefFill(b) || bancoMin(a) - bancoMin(b));
       if (!cand.length) { fail.push('Dia ' + d + ': ' + l.n + ' continua com ' + n + ' de ' + l.need); break; }
       const p = cand[0]; CEL[p.id + '_' + d] = l.c; plano.push({ p, d, c: l.c, obs: ROTULO_ORDEM[ordemGrupo(p, d, l.c)] + (precisaCmt(p) ? ' · sem comandante' : '') }); n++;
+    }
+    // guarnição completa mas sem graduado: propõe trocar um soldado por um graduado de folga
+    const g = naRaia(l.c, d);
+    if (f.cmt && g.length && !g.some(ehGrad)) {
+      const gr = P.filter((p) => ehGrad(p) && p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || bancoMin(a) - bancoMin(b))[0];
+      if (!gr) fail.push('Dia ' + d + ': ' + l.n + ' sem graduado e nenhum graduado de folga disponível');
+      else {
+        const sai = g.slice().sort((a, b) => (ordemGrupo(b, d, l.c) === 0 ? 0 : 1) - (ordemGrupo(a, d, l.c) === 0 ? 0 : 1) || bancoMin(b) - bancoMin(a))[0];
+        CEL[gr.id + '_' + d] = l.c; CEL[sai.id + '_' + d] = 'F';
+        plano.push({ p: gr, d, c: l.c, sai, obs: 'entra para comandar no lugar de ' + nome(sai) + ', que fica de folga' });
+      }
     }
   });
   CEL = salvo;
@@ -1111,7 +1168,7 @@ function estadoNoLancamento() {
   LOG.slice(0, i).filter((l) => l.tipo === 'celula').forEach((l) => { const k = l.militar_id + '_' + l.dia; if (l.antes === null || l.antes === undefined) delete st[k]; else st[k] = l.antes; }); // LOG vem do mais novo pro mais velho
   return { st, em: LOG[i] };
 }
-const exp = (c) => c === '-' ? '' : (FN[c] && FN[c].exporta) || c;
+const exp = (c) => c === '-' ? '' : c === 'SAUDE' ? 'AFAST' : (FN[c] && FN[c].exporta) || c; // dado de saúde não sai na exportação (LGPD)
 function difLista(de) {
   const out = [];
   P.forEach((p) => { for (let d = 1; d <= ND; d++) { const k = p.id + '_' + d, a = de[k] ?? base(p, d), b = code(p, d); if (a !== b) out.push({ d, p, a, b }); } });
@@ -1120,8 +1177,8 @@ function difLista(de) {
 const txtDif = (lst, tit) => tit + '\n' + (lst.length ? lst.map((x) => 'Dia ' + String(x.d).padStart(2, '0') + ' – ' + nome(x.p) + ': ' + exp(x.a) + ' → ' + exp(x.b)).join('\n') : 'Nenhuma alteração.');
 function textoDia(d) {
   const L = ['*' + M.titulo + '*', '*Escala de ' + dsem(d) + ', ' + String(d).padStart(2, '0') + '/' + String(M.mes).padStart(2, '0') + '*', ''];
-  lanesFor(d).forEach((l) => { const g = naRaia(l.c, d); if (!g.length && !l.need) return; const t = tt(l.c, d); const ord = g.slice().sort((a, b) => (ehCmt(b, d, l.c) || GRAD.test(b.pg)) - (ehCmt(a, d, l.c) || GRAD.test(a.pg)));
-    L.push('*' + l.n + '*' + (t ? ' (' + t[0] + '–' + t[1] + ')' : '') + ': ' + (ord.length ? ord.map((p, i) => nome(p) + (i === 0 && (ehCmt(p, d, l.c) || GRAD.test(p.pg)) && FN[l.c] && (FN[l.c].cmt || FN[l.c].asp) ? ' (cmt)' : '') + (l.c === 'OUT' ? ' [' + code(p, d) + ']' : '')).join(', ') : '— ninguém —') + (l.need && g.length < l.need ? ' ⚠ falta ' + (l.need - g.length) : '')); });
+  lanesFor(d).forEach((l) => { const g = naRaia(l.c, d); if (!g.length && !l.need) return; const t = tt(l.c, d); const ord = g.slice().sort((a, b) => rankOf(a) - rankOf(b) || ehCmt(b, d, l.c) - ehCmt(a, d, l.c));
+    L.push('*' + l.n + '*' + (t ? ' (' + t[0] + '–' + t[1] + ')' : '') + ': ' + (ord.length ? ord.map((p, i) => nome(p) + (i === 0 && (ehGrad(p) || ehCmt(p, d, l.c)) && FN[l.c] && (FN[l.c].cmt || FN[l.c].asp) ? ' (cmt)' : '') + (l.c === 'OUT' ? ' [' + code(p, d) + ']' : '')).join(', ') : '— ninguém —') + (l.need && g.length < l.need ? ' ⚠ falta ' + (l.need - g.length) : '')); });
   (M.config.notas || []).filter((n) => n.d === d).forEach((n) => L.push('', '_' + n.t + '_'));
   return L.join('\n');
 }
@@ -1238,7 +1295,8 @@ function gerarMesSeguinte(opts) {
       if (!sl.length) return;
       const ant = (p) => { const e = equipeReal(p); return e.f ? e.f + '|' + e.e : ''; };
       const comp = Object.fromEntries(sl.map((k) => [k, []])), cmtDe = {};
-      const sgts = membros.filter(ehSgt).sort((a, b) => sl.indexOf(ant(a)) - sl.indexOf(ant(b)));
+      const afast = (p) => (opts.ferias || []).filter((x) => x.m === p.id).reduce((t, x) => t + Math.max(0, Math.min(N, x.ate) - Math.max(1, x.de) + 1), 0);
+      const sgts = membros.filter(ehSgt).sort((a, b) => (afast(a) > 7) - (afast(b) > 7) || rankOf(a) - rankOf(b) || sl.indexOf(ant(a)) - sl.indexOf(ant(b)));
       sgts.forEach((p) => { const livre = sl.find((k) => k === ant(p) && !cmtDe[k]) || sl.find((k) => !cmtDe[k]); if (livre) { cmtDe[livre] = p; comp[livre].push(p); } });
       const resto = [...sgts.filter((p) => !Object.values(cmtDe).includes(p)), ...membros.filter((p) => !ehSgt(p)).sort((a, b) => sl.indexOf(ant(a)) - sl.indexOf(ant(b)))];
       const cmtAnterior = (p) => { const k = ant(p); return P.find((x) => x !== p && ant(x) === k && (equipeReal(x).cmt || ehSgt(x))); };
@@ -1280,7 +1338,29 @@ function gerarMesSeguinte(opts) {
     novo.base = base; militares.push(novo);
   });
   const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
-  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOME_MES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [] }, celulas: [], resumo, N };
+  // Cobertura mínima: serviço com efetivo mínimo e sem equipe/ciclo (SOU, POP, PA…) é completado dia a dia com quem é do grupo,
+  // depois com folguistas; nunca em dia seguido de serviço e sem passar do limite de horas.
+  const ehServ = (c) => funcoes.some((f) => f.c === c);
+  const hDe = (m) => m.base.reduce((t, c) => { const f = funcoes.find((x) => x.c === c); return t + (f && f.ini ? hrs(f.ini, f.fim) : (AUS[c] || 0)); }, 0);
+  const mapa = Object.fromEntries(P.map((p) => [p.id, p]));
+  let cobertos = 0; const semGente = {};
+  funcoes.filter((f) => f.min > 0 && f.ini && !f.asp && !f.lane).forEach((f) => {
+    const G = grupoFn(f.c);
+    for (let d = 1; d <= N; d++) {
+      let n = militares.filter((m) => m.base[d - 1] === f.c).length;
+      while (n < f.min) {
+        const livre = militares.filter((m) => { const p = mapa[m.id]; if (!p || p.g === 'ASP' || p.g === 'PCS' || m.base[d - 1] !== 'F') return false;
+          if (d > 1 && ehServ(m.base[d - 2])) return false; if (d < N && ehServ(m.base[d])) return false; return hDe(m) + hrs(f.ini, f.fim) <= prm().H + 12; });
+        const gm = (m) => { const g = gDe(mapa[m.id]); return g === G ? 0 : g === 'Folguista' ? 1 : 9; };
+        const c = livre.filter((m) => gm(m) < 9).sort((a, b) => gm(a) - gm(b) || hDe(a) - hDe(b))[0];
+        if (!c) { semGente[f.c] = (semGente[f.c] || 0) + 1; break; }
+        c.base[d - 1] = f.c; n++; cobertos++;
+      }
+    }
+  });
+  if (cobertos) resumo.avisos.push(cobertos + ' serviço(s) de SOU/POP/a pé e outros sem equipe fixa distribuídos entre os militares do grupo e folguistas.');
+  Object.entries(semGente).forEach(([c, k]) => resumo.avisos.push(c + ': ' + k + ' dia(s) ficaram abaixo do mínimo – faltou gente do grupo descansada.'));
+  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOME_MES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [], saldoDe: M.id, saldoProvisorio: true }, celulas: [], resumo, N };
 }
 
 // ====================================================================================================
@@ -1298,7 +1378,14 @@ function itensServico() { // equipes de viatura em uso + funções sem equipe
 const rotItem = (k) => k.includes('|') ? k.split('|')[0] + ' Eq ' + k.split('|')[1] : k === 'OUT' ? 'Outros (CPU, TM)' : k + (FN[k] ? ' – ' + FN[k].n : '');
 function abrirAssistente() {
   const it = itensServico(), pm = proxMes();
-  WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias: [], grupos: {}, selMil: null, pm };
+  const ferias = [];
+  P.forEach((p) => { // afastamento que vai até o último dia continua no mês novo (férias: 30 dias corridos a partir do início)
+    const c = code(p, ND); if (!isAus(c) || c === 'FER') return;
+    let ini = ND; while (ini > 1 && code(p, ini - 1) === c) ini--;
+    const ate = c === 'FE' && ini > 1 ? Math.min(pm.N, ini + 29 - ND) : null;
+    if (ate === null || ate >= 1) ferias.push({ m: p.id, c, de: 1, ate: ate || Math.min(pm.N, 1), auto: true, conferir: ate === null || c !== 'FE' });
+  });
+  WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias, grupos: {}, selMil: null, pm };
   wzRender(); $('dWz').showModal();
 }
 function wzRender() {
@@ -1315,7 +1402,7 @@ function wzRender() {
     h += '<p class="hint">Quem estará de férias ou licença em ' + pm.nome + '? Escolha o militar, o tipo e os dias.</p>' +
       '<div class="two"><label>Militar<select id="wzM">' + ativos.map((p) => '<option value="' + p.id + '">' + esc(nome(p)) + '</option>').join('') + '</select></label><label>Tipo<select id="wzC">' + Object.keys(AUS).map((c) => '<option value="' + c + '">' + c + ' – ' + esc(AUS_NOME[c]) + '</option>').join('') + '</select></label></div>' +
       '<div class="two"><label>Do dia<input id="wzDe" type="number" min="1" max="' + pm.N + '" value="1"></label><label>Até o dia<input id="wzAte" type="number" min="1" max="' + pm.N + '" value="' + pm.N + '"></label></div><button class="btn" id="wzAddF">Incluir</button>' +
-      '<div style="margin-top:10px">' + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span><b>' + esc(nome(p)) + '</b> – ' + x.c + ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0') + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
+      '<div style="margin-top:10px">' + (WZ.ferias.some((x) => x.auto) ? '<p class="hint"><b>Trazidos de ' + NOME_MES[M.mes - 1] + ':</b> afastamentos que vão até o último dia do mês. Férias contam 30 dias a partir do início; <b>confira os marcados com ⚠</b> (licença ou férias sem data de início neste mês) e ajuste o "até o dia".</p>' : '') + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span>' + (x.conferir ? '⚠ ' : '') + '<b>' + esc(nome(p)) + '</b> – ' + x.c + ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0') + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
   } else if (WZ.passo === 3) {
     const ativos = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS');
     const gDe = (p) => WZ.grupos[p.id] || grupoDe(p);
@@ -1333,7 +1420,8 @@ function wzRender() {
     const r = o.resumo;
     h += '<p class="hint">' + o.config.militares.length + ' militares · ' + o.config.funcoes.length + ' serviços · ' + WZ.ferias.length + ' férias/licenças. Depois de criar, tudo pode ser ajustado no quadro, e o "Preencher lacunas" completa o que faltar.</p>' +
       '<h3 style="font-size:15px;margin:8px 0 4px">Equipes</h3>' + r.equipes.map((x) => '<div class="drow"><span>' + esc(x.txt) + (x.alerta ? ' <b style="color:var(--bad)">⚠ ' + esc(x.alerta) + '</b>' : '') + '</span></div>').join('') +
-      (r.folga.length ? '<p class="hint"><b>Começam de folga (sem ciclo fixo):</b> ' + r.folga.map(esc).join(', ') + '</p>' : '') +
+      (r.avisos.length ? '<p class="hint">' + r.avisos.map(esc).join('<br>') + '</p>' : '') +
+      (r.folga.length ? '<p class="hint"><b>Sem ciclo fixo (recebem serviço pela cobertura mínima ou ficam de folga):</b> ' + r.folga.map(esc).join(', ') + '</p>' : '') +
       '<p class="err" id="wzE"></p>';
   }
   h += '<div class="opts">' + (WZ.passo > 1 ? '<button class="btn" data-nav="-1">Voltar</button>' : '') + (WZ.passo < 4 ? '<button class="btn pri" data-nav="1">Próximo</button>' : '<button class="btn pri" id="wzOk">Criar escala de ' + pm.nome + '</button>') + '<button class="btn" id="wzX">Cancelar</button></div>';
