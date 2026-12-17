@@ -359,7 +359,9 @@ function grupoTxt(t) {
   if (/PCS|Administra/i.test(t)) return 'Administração'; if (/SOU/i.test(t)) return 'SOU'; if (/Motorista/i.test(t)) return 'Motoristas CPU';
   if (/POP/i.test(t)) return 'POP'; if (/a pé/i.test(t)) return 'Policiamento a pé'; if (/Aspirante/i.test(t)) return 'Aspirantes'; return 'Outros';
 }
-const grupoDe = (p) => p.grupo || (p.g === 'PCS' ? 'Administração' : p.g === 'ASP' ? 'Aspirantes' : grupoTxt(equipe(p, ND).txt));
+const AFAST_TXT = /^(Férias|Licença|Afastad|Aguardando)/i;
+const equipeReal = (p) => { const l = (p.eq || []).filter((e) => !AFAST_TXT.test(e.txt)); return l.length ? l[l.length - 1] : equipe(p, ND); };
+const grupoDe = (p) => p.grupo || (p.g === 'PCS' ? 'Administração' : p.g === 'ASP' ? 'Aspirantes' : grupoTxt(equipeReal(p).txt));
 function grupoFn(c) {
   const f = FN[c]; if (f && f.grupo) return f.grupo;
   if (/^RP/.test(c)) return 'RP'; if (/^MPN?$/.test(c)) return 'MP'; if (/^SOU/.test(c)) return 'SOU'; if (/^MCPU/.test(c)) return 'Motoristas CPU';
@@ -993,7 +995,7 @@ function prever(seq, P, j) { // valor previsto para o dia j do mês novo (seq = 
   for (let i = seq.length - 1; i >= 0; i--) if ((seq.length + j - 1 - i) % P === 0 && seq[i] != null) return seq[i];
   return null;
 }
-function gerarMesSeguinte() {
+function gerarMesSeguinte(remontar) {
   const ano = M.mes === 12 ? M.ano + 1 : M.ano, mes = M.mes === 12 ? 1 : M.mes + 1, N = new Date(ano, mes, 0).getDate();
   const NOMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const limpa = (c) => (isAus(c) || isFora(c) || c === 'FER' ? null : c);
@@ -1027,9 +1029,33 @@ function gerarMesSeguinte() {
       ts.forEach((t) => { if (t !== anc) { t.fn = (i) => 1 - anc.fn(i); t.ciclo = { P: Pc, acerto: anc.ciclo.acerto }; } });
     });
   }
+  // Remontar as equipes das viaturas a partir dos grupos: cada equipe recebe um sargento (comandante) e os soldados do grupo
+  // são redistribuídos, evitando a mesma equipe e o mesmo comandante do mês anterior.
+  const novaEquipe = {}; resumo.equipes = [];
+  if (remontar) {
+    const ehSgt = (p) => GRAD.test(p.pg) && p.g !== 'ASP';
+    [...new Set(Object.values(eqPadrao).filter((t) => t.fn).map((t) => grupoFn(t.f)))].filter(Boolean).forEach((G) => {
+      const slots = Object.keys(eqPadrao).filter((k) => eqPadrao[k].fn && grupoFn(eqPadrao[k].f) === G).sort();
+      const membros = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS' && p.g !== 'ASP' && grupoDe(p) === G);
+      if (!slots.length || !membros.length) return;
+      const ant = (p) => { const e = equipeReal(p); return e.f ? e.f + '|' + e.e : ''; };
+      const comp = Object.fromEntries(slots.map((k) => [k, []]));
+      const cmtDe = {};
+      const sgts = membros.filter(ehSgt).sort((a, b) => slots.indexOf(ant(a)) - slots.indexOf(ant(b)));
+      sgts.forEach((p) => { const livre = slots.find((k) => k === ant(p) && !cmtDe[k]) || slots.find((k) => !cmtDe[k]); if (livre) { cmtDe[livre] = p; comp[livre].push(p); } });
+      const resto = [...sgts.filter((p) => !Object.values(cmtDe).includes(p)), ...membros.filter((p) => !ehSgt(p)).sort((a, b) => slots.indexOf(ant(a)) - slots.indexOf(ant(b)))];
+      const cmtAnterior = (p) => { const k = ant(p); return P.find((x) => x !== p && ant(x) === k && (equipeReal(x).cmt || ehSgt(x))); };
+      resto.forEach((p) => {
+        const ordem = slots.slice().sort((a, b) => comp[a].length - comp[b].length || (a === ant(p)) - (b === ant(p)) || (cmtDe[a] && cmtDe[a] === cmtAnterior(p)) - (cmtDe[b] && cmtDe[b] === cmtAnterior(p)));
+        comp[ordem[0]].push(p);
+      });
+      slots.forEach((k) => { const [f, e] = k.split('|'); comp[k].forEach((p) => { novaEquipe[p.id] = { desde: 1, txt: f + ' Eq ' + e, f, e, ...(cmtDe[k] === p ? { cmt: true } : {}) }; });
+        resumo.equipes.push(f + ' Eq ' + e + ': ' + (comp[k].map((p) => nome(p) + (cmtDe[k] === p ? ' (cmt)' : '')).join(', ') || '— ninguém —') + (!cmtDe[k] && FN[f] && FN[f].cmt ? ' ⚠ sem sargento' : '')); });
+    });
+  }
   P.forEach((p) => {
     const ult = code(p, ND); if (isFora(ult)) return; // saiu do pelotão
-    const e = equipe(p, ND), g = grupoDe(p);
+    const e = novaEquipe[p.id] || (AFAST_TXT.test(equipe(p, ND).txt) ? { ...equipeReal(p) } : equipe(p, ND)), g = grupoDe(p);
     const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (p.grupo) novo.grupo = p.grupo;
     let base;
     if (p.g === 'ASP') { base = Array(N).fill('X'); resumo.asp.push(nome(p)); }
@@ -1119,12 +1145,12 @@ $('maB').onclick = async (e) => {
   }
   if (b.dataset.x === 'acc') await acessos();
   if (b.dataset.x === 'gerar') {
-    const o = gerarMesSeguinte(); proximo = o;
+    const o = gerarMesSeguinte(remontarEq); proximo = o;
     const ex = (await api.meses()).some((m) => m.id === o.id);
     const r = o.resumo, li = (t, l) => l.length ? '<p><b>' + t + ' (' + l.length + ')</b><br><small class="muted">' + l.map(esc).join(', ') + '</small></p>' : '';
     $('maX2').innerHTML = '<h3 style="margin:14px 0 4px">' + esc(o.titulo) + '</h3>' + (ex ? '<p class="err">Esse mês já existe: criar de novo APAGA o que foi feito nele.</p>' : '') +
       '<p class="hint">' + o.config.militares.length + ' militares (quem saiu do pelotão fica de fora). Férias, licenças e outros afastamentos do mês novo precisam ser lançados (Mês do militar → vários dias).</p>' +
-      li('Seguem o ciclo da equipe', r.equipe) + li('Administração pelo dia da semana', r.adm) + li('Repetem o próprio ciclo', r.ciclo) + li('Sem ciclo fixo – começam de folga (use "Preencher lacunas")', r.folga) + li('Aspirantes – sem serviço', r.asp) +
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="remEq"' + (remontarEq ? ' checked' : '') + ' style="width:22px;height:22px"> Remontar as equipes pelos grupos (sargento comanda; soldados trocam de equipe)</label>' + (r.equipes.length ? '<p><b>Equipes do mês novo</b><br><small>' + r.equipes.map(esc).join('<br>') + '</small></p>' : '') + li('Seguem o ciclo da equipe', r.equipe) + li('Administração pelo dia da semana', r.adm) + li('Repetem o próprio ciclo', r.ciclo) + li('Sem ciclo fixo – começam de folga (use "Preencher lacunas")', r.folga) + li('Aspirantes – sem serviço', r.asp) +
       '<button class="btn pri" data-x="gerarOk"' + (ex ? ' data-subst="1"' : '') + '>' + (ex ? 'Substituir ' : 'Criar ') + esc(o.titulo) + '</button>';
   }
   if (b.dataset.x === 'gerarOk' && proximo) {
@@ -1134,7 +1160,7 @@ $('maB').onclick = async (e) => {
     catch (err) { toastErro('Não foi possível criar: ' + (err.message || err)); }
   }
 };
-let proximo = null;
+let proximo = null, remontarEq = true;
 async function acessos(msg) {
   let lst; try { lst = await api.perfis(); } catch (e) { $('maX2').innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; return; }
   lst.sort((a, b) => (a.is_admin || a.pode_escala) - (b.is_admin || b.pode_escala) || a.nome.localeCompare(b.nome));
@@ -1143,6 +1169,7 @@ async function acessos(msg) {
 }
 $('maB').addEventListener('click', async (e) => { const b = e.target.closest('button[data-uid]'); if (!b) return; b.disabled = true; try { await api.setEscala(b.dataset.uid, b.dataset.v === 'true'); await acessos(); } catch (err) { await acessos(err.message || String(err)); } });
 $('maB').addEventListener('change', async (e) => {
+  if (e.target.id === 'remEq') { remontarEq = e.target.checked; const g = $('maB').querySelector('button[data-x="gerar"]'); if (g) g.click(); return; }
   if (e.target.id !== 'impF' || !e.target.files[0]) return;
   try {
     const o = JSON.parse(await e.target.files[0].text());
