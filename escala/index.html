@@ -367,6 +367,18 @@ function grupoFn(c) {
 }
 // 0 = da própria equipe da viatura, 1 = mesmo grupo, 2 = folguista (coringa), 3 = outro grupo
 function ordemGrupo(p, d, k) { const t = team(p, d); if (t && t[0] === k) return 0; const g = grupoDe(p); if (g === grupoFn(k)) return 1; if (g === 'Folguista') return 2; return 3; }
+// dias em que a equipe trabalha: algum outro militar da mesma equipe está escalado (ou estava, na escala original) na função
+const diaDaEquipe = (f, e, d, exceto) => P.some((x) => x.id !== exceto && (() => { const t = team(x, d); return t && t[0] === f && t[1] === e; })() && (base(x, d) === f || code(x, d) === f));
+// células para o militar seguir a equipe do dia "de" em diante (não mexe em afastamento nem em outra função avulsa)
+function seguirEquipe(p, f, e, de, fAntiga) {
+  const cel = [];
+  for (let d = de; d <= ND; d++) {
+    const cur = code(p, d); if (isAus(cur) || isAus(base(p, d)) || isFora(cur)) continue;
+    if (diaDaEquipe(f, e, d, p.id)) { if (cur !== f) cel.push({ m: p.id, d, c: f }); }
+    else if (cur === f || (fAntiga && cur === fAntiga)) cel.push({ m: p.id, d, c: p.g === 'ASP' ? 'X' : 'F' });
+  }
+  return cel;
+}
 const ROTULO_ORDEM = ['da equipe', 'mesmo grupo', 'folguista', 'outro grupo'];
 const descCode = (c) => FN[c] ? FN[c].n : isAus(c) ? AUS_NOME[c] : c === 'F' ? 'folga' : c === 'F/P' ? 'folga/prontidão' : c === 'X' ? 'sem serviço' : c === '-' ? 'fora do pelotão' : c;
 
@@ -719,7 +731,7 @@ function abrirMilitar(pid) {
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Vários dias de uma vez</h3><div class="two"><label>Do dia<input id="mvA" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Até o dia<input id="mvB" type="number" min="1" max="' + ND + '" value="' + ND + '"></label></div><label>Código<select id="mvC">' + [...todosCodigos(), ...(p.g === 'ASP' ? ['X'] : [])].map((c) => '<option value="' + esc(c) + '">' + esc(c) + ' – ' + esc(descCode(c)) + '</option>').join('') + '</select></label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="mvF" type="checkbox" style="width:22px;height:22px"> Só nos dias de serviço (mantém as folgas)</label><button class="btn" id="mvOk">Aplicar nos dias</button><p class="hint">Ex.: férias do dia 20 ao 31 (FE), ou licença só nos dias em que ele estava escalado.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Grupo (base)</h3><label>Onde ele fica normalmente<select id="meG">' + GRUPOS.map((g) => '<option' + (g === grupoDe(p) ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label><p class="hint">Ao faltar gente numa função, a sugestão procura primeiro no grupo dela, depois nos folguistas (coringa) e só então nos outros.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Equipe / função</h3><div>' + (p.eq || []).map((e, i) => '<div class="drow"><span>' + (i === 0 ? 'Desde o início' : 'A partir do dia ' + e.desde) + ': <b>' + esc(e.txt) + '</b>' + (e.cmt ? ' · comandante' : '') + '</span>' + (i ? '<button class="btn" data-del="' + i + '">Remover</button>' : '') + '</div>').join('') + '</div>';
-  html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
+  html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meS" type="checkbox" checked style="width:22px;height:22px"> Passar a seguir os dias de serviço da equipe</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Alertas deste militar</h3><ul>' + (al.map((a) => '<li>' + esc(a.t) + '</li>').join('') || '<li>Nenhum.</li>') + '</ul>';
   $('dmB').innerHTML = html; $('dmB').dataset.p = pid;
   if (!$('dMil').open) $('dMil').showModal();
@@ -754,7 +766,9 @@ $('dmB').onclick = (e) => {
     const cfg = structuredClone(M.config); const mp = cfg.militares.find((y) => y.id === pid);
     mp.eq = (mp.eq || []).filter((y) => y.desde !== d);
     mp.eq.push(x); mp.eq.sort((a, b) => a.desde - b.desde);
-    gravar({ cfg, desc: nome(p) + ': equipe "' + txt + '" a partir do dia ' + d + (x.cmt ? ' (comandante)' : '') });
+    const antiga = equipe(p, d).f;
+    const cel = x.f && $('meS').checked ? seguirEquipe(p, x.f, x.e, d, antiga) : [];
+    gravar({ cel, cfg, desc: nome(p) + ': equipe "' + txt + '" a partir do dia ' + d + (x.cmt ? ' (comandante)' : '') + (cel.length ? ' – ' + cel.length + ' dia(s) ajustado(s) para seguir a equipe' : ''), aviso: cel.length ? (antes) => ({ ...resumoMudanca(p, d, antiga || '', x.f, null, null, antes), titulo: nome(p) + ' agora segue a ' + txt + ' (' + cel.filter((c) => c.c === x.f).map((c) => c.d).join(', ') + ')', pid }) : null });
     abrirMilitar(pid);
   }
 };
@@ -974,7 +988,7 @@ function milRender() {
   const saiu = (p) => { for (let d = ND; d >= 1; d--) if (!isFora(code(p, d))) return d < ND ? d + 1 : null; return 1; };
   const fora = P.filter((p) => saiu(p) !== null && (p.saiu || Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)));
   $('miE').textContent = '';
-  $('miB').innerHTML = '<h3 style="font-size:16px;margin:4px 0">Incluir militar</h3><div class="two"><label>Posto/graduação<select id="niP">' + PGS.map((x) => '<option' + (x === 'Sd' ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label>Nome de guerra<input id="niN" maxlength="40" placeholder="Ex.: Fulano"></label></div><div class="two"><label>Começa a trabalhar no dia<input id="niD" type="number" min="1" max="' + ND + '" value="' + amanha + '"></label><label>Equipe / função<input id="niE" list="niL" placeholder="Ex.: RP1 Eq 1"></label></div><label>Grupo (base)<select id="niG"><option value="">Automático pela equipe</option>' + GRUPOS.map((g) => '<option>' + esc(g) + '</option>').join('') + '</select></label><datalist id="niL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="niC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><button class="btn pri" id="niOk">Incluir</button><p class="hint">Antes do dia escolhido ele fica "fora do pelotão" (não aparece no quadro). A partir dele entra de folga: escale pelos botões ou pelo "Mês do militar".</p>' +
+  $('miB').innerHTML = '<h3 style="font-size:16px;margin:4px 0">Incluir militar</h3><div class="two"><label>Posto/graduação<select id="niP">' + PGS.map((x) => '<option' + (x === 'Sd' ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label>Nome de guerra<input id="niN" maxlength="40" placeholder="Ex.: Fulano"></label></div><div class="two"><label>Começa a trabalhar no dia<input id="niD" type="number" min="1" max="' + ND + '" value="' + amanha + '"></label><label>Equipe / função<input id="niE" list="niL" placeholder="Ex.: RP1 Eq 1"></label></div><label>Grupo (base)<select id="niG"><option value="">Automático pela equipe</option>' + GRUPOS.map((g) => '<option>' + esc(g) + '</option>').join('') + '</select></label><datalist id="niL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="niC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><button class="btn pri" id="niOk">Incluir</button><p class="hint">Antes do dia escolhido ele fica "fora do pelotão" (não aparece no quadro). Se a equipe for de viatura (ex.: "RP2 Eq 1"), ele já entra escalado em todos os dias de serviço dessa equipe; senão, entra de folga.</p>' +
     '<h3 style="font-size:16px;margin:16px 0 4px">Excluir (saiu do pelotão)</h3><div class="two"><label>Militar<select id="exM">' + ativos.map((p) => '<option value="' + p.id + '">' + esc(nome(p)) + '</option>').join('') + '</select></label><label>A partir do dia<input id="exD" type="number" min="1" max="' + ND + '" value="' + (mesAtual ? hoje.getDate() : 1) + '"></label></div><button class="btn" id="exOk">Excluir a partir desse dia</button><p class="hint">Os dias anteriores ficam como estão (histórico). Dá para desfazer.</p>' +
     (fora.length ? '<h3 style="font-size:16px;margin:16px 0 4px">Fora do pelotão</h3>' + fora.map((p) => '<div class="drow"><span>' + esc(nome(p)) + ' <span class="muted">· desde o dia ' + saiu(p) + '</span></span><button class="btn" data-volta="' + p.id + '">Trazer de volta</button></div>').join('') : '');
 }
@@ -987,12 +1001,12 @@ $('miB').onclick = (e) => {
     if (P.some((p) => p.n.toLowerCase() === n.toLowerCase() && p.pg === pg)) { $('miE').textContent = pg + ' ' + n + ' já está na escala.'; return; }
     const cfg = structuredClone(M.config), id = Math.max(-1, ...cfg.militares.map((p) => p.id)) + 1;
     const m = txt.match(/^(RP\d|MPN|MP) Eq (\w+)/i), eq = { desde: 1, txt }; if (m) { eq.f = m[1].toUpperCase(); eq.e = m[2].toUpperCase(); } if ($('niC').checked) eq.cmt = true;
-    const novo = { id, n, pg, base: Array.from({ length: ND }, (_, i) => (i + 1 < d ? '-' : pg === 'Asp' ? 'X' : 'F')), eq: [eq], incluido: d };
+    const novo = { id, n, pg, base: Array.from({ length: ND }, (_, i) => (i + 1 < d ? '-' : eq.f && diaDaEquipe(eq.f, eq.e, i + 1, id) ? eq.f : pg === 'Asp' ? 'X' : 'F')), eq: [eq], incluido: d };
     if ($('niG').value) novo.grupo = $('niG').value;
     if (pg === 'Asp') novo.g = 'ASP';
     cfg.militares.push(novo);
     gravar({ cfg, desc: pg + ' ' + n + ' incluído na escala a partir do dia ' + d + ' (' + txt + ')' });
-    $('dMils').close(); day = d; render(); toastInfo(pg + ' ' + n + ' incluído – está de folga a partir do dia ' + d + '. Toque numa função para escalá-lo.');
+    $('dMils').close(); day = d; render(); const dias = novo.base.map((c, i) => (eq.f && c === eq.f ? i + 1 : 0)).filter(Boolean); toastInfo(pg + ' ' + n + ' incluído' + (dias.length ? ' – segue a ' + txt + ': ' + eq.f + ' nos dias ' + dias.join(', ') : ' – de folga a partir do dia ' + d + '. Toque numa função para escalá-lo.'));
     return;
   }
   if (e.target.id === 'exOk') {
