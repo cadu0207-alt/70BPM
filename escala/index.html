@@ -1379,11 +1379,10 @@ const rotItem = (k) => k.includes('|') ? k.split('|')[0] + ' Eq ' + k.split('|')
 function abrirAssistente() {
   const it = itensServico(), pm = proxMes();
   const ferias = [];
-  P.forEach((p) => { // afastamento que vai até o último dia continua no mês novo (férias: 30 dias corridos a partir do início)
+  P.forEach((p) => { // afastamento que vai até o último dia pode continuar no mês novo: a duração varia (15 dias, 10 dias úteis…), então quem cria informa até quando
     const c = code(p, ND); if (!isAus(c) || c === 'FER') return;
     let ini = ND; while (ini > 1 && code(p, ini - 1) === c) ini--;
-    const ate = c === 'FE' && ini > 1 ? Math.min(pm.N, ini + 29 - ND) : null;
-    if (ate === null || ate >= 1) ferias.push({ m: p.id, c, de: 1, ate: ate || Math.min(pm.N, 1), auto: true, conferir: ate === null || c !== 'FE' });
+    ferias.push({ m: p.id, c, de: 1, ate: null, auto: true, desde: ini });
   });
   WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias, grupos: {}, selMil: null, pm };
   wzRender(); $('dWz').showModal();
@@ -1402,7 +1401,7 @@ function wzRender() {
     h += '<p class="hint">Quem estará de férias ou licença em ' + pm.nome + '? Escolha o militar, o tipo e os dias.</p>' +
       '<div class="two"><label>Militar<select id="wzM">' + ativos.map((p) => '<option value="' + p.id + '">' + esc(nome(p)) + '</option>').join('') + '</select></label><label>Tipo<select id="wzC">' + Object.keys(AUS).map((c) => '<option value="' + c + '">' + c + ' – ' + esc(AUS_NOME[c]) + '</option>').join('') + '</select></label></div>' +
       '<div class="two"><label>Do dia<input id="wzDe" type="number" min="1" max="' + pm.N + '" value="1"></label><label>Até o dia<input id="wzAte" type="number" min="1" max="' + pm.N + '" value="' + pm.N + '"></label></div><button class="btn" id="wzAddF">Incluir</button>' +
-      '<div style="margin-top:10px">' + (WZ.ferias.some((x) => x.auto) ? '<p class="hint"><b>Trazidos de ' + NOME_MES[M.mes - 1] + ':</b> afastamentos que vão até o último dia do mês. Férias contam 30 dias a partir do início; <b>confira os marcados com ⚠</b> (licença ou férias sem data de início neste mês) e ajuste o "até o dia".</p>' : '') + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span>' + (x.conferir ? '⚠ ' : '') + '<b>' + esc(nome(p)) + '</b> – ' + x.c + ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0') + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
+      '<div style="margin-top:10px">' + (WZ.ferias.some((x) => x.auto) ? '<p class="hint"><b>Trazidos de ' + NOME_MES[M.mes - 1] + ':</b> afastamentos que vão até o último dia do mês. Informe até que dia de ' + pm.nome + ' cada um continua afastado (deixe 0 se volta no dia 1) – sem isso não dá para avançar.</p>' : '') + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span>' + (x.auto && x.ate == null ? '⚠ ' : '') + '<b>' + esc(nome(p)) + '</b> – ' + x.c + (x.auto ? ' (desde ' + x.desde + '/' + String(M.mes).padStart(2, '0') + ')' : '') + (x.auto ? ' até o dia <input type="number" min="0" max="' + pm.N + '" data-ate="' + i + '" value="' + (x.ate ?? '') + '" style="width:64px;min-height:36px">/' + String(pm.mes).padStart(2, '0') : ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0')) + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
   } else if (WZ.passo === 3) {
     const ativos = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS');
     const gDe = (p) => WZ.grupos[p.id] || grupoDe(p);
@@ -1427,10 +1426,13 @@ function wzRender() {
   h += '<div class="opts">' + (WZ.passo > 1 ? '<button class="btn" data-nav="-1">Voltar</button>' : '') + (WZ.passo < 4 ? '<button class="btn pri" data-nav="1">Próximo</button>' : '<button class="btn pri" id="wzOk">Criar escala de ' + pm.nome + '</button>') + '<button class="btn" id="wzX">Cancelar</button></div>';
   $('wzB').innerHTML = h;
 }
+$('wzB').addEventListener('change', (e) => { const i = e.target.dataset && e.target.dataset.ate; if (i == null) return; const v = e.target.value === '' ? null : Math.max(0, Math.min(WZ.pm.N, Math.round(+e.target.value))); WZ.ferias[+i].ate = v; });
 $('wzB').onclick = async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'wzX') { $('dWz').close(); WZ = null; return; }
-  if (t.dataset.nav) { WZ.passo += +t.dataset.nav; WZ.selMil = null; wzRender(); $('dWz').scrollTop = 0; return; }
+  if (t.dataset.nav && WZ.passo === 2 && +t.dataset.nav > 0 && WZ.ferias.some((x) => x.auto && x.ate == null)) { toastErro('Informe até que dia continuam afastados os marcados com ⚠ (0 se voltam no dia 1).'); return; }
+  if (t.dataset.nav) { if (WZ.passo === 2) WZ.ferias = WZ.ferias.filter((x) => !(x.auto && x.ate === 0));
+    WZ.passo += +t.dataset.nav; WZ.selMil = null; wzRender(); $('dWz').scrollTop = 0; return; }
   if (t.dataset.passo) { WZ.passo = +t.dataset.passo; WZ.selMil = null; wzRender(); return; }
   if (t.dataset.svc) { const k = t.dataset.svc; if (WZ.novo.includes(k)) { WZ.novo = WZ.novo.filter((x) => x !== k); WZ.deste.push(k); } else { WZ.deste = WZ.deste.filter((x) => x !== k); WZ.novo.push(k); } wzRender(); return; }
   if (t.id === 'wzAddEq') {
