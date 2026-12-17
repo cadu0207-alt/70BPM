@@ -303,8 +303,11 @@ function apiSupabase() {
       const mes = chk(await sb.from('escala_meses').select('*').eq('id', id).single());
       const cel = await tudo(() => sb.from('escala_celulas').select('militar_id,dia,codigo').eq('mes_id', id).order('militar_id').order('dia'));
       const log = await tudo(() => sb.from('escala_log').select('id,lote,tipo,militar_id,dia,antes,depois,descricao,feito_por,feito_por_nome,feito_em,desfeito').eq('mes_id', id).order('id', { ascending: false }));
-      return { mes, cel, log };
+      let aj = [];
+      try { aj = chk(await sb.from('escala_ajustes').select('id,militar_id,dia,minutos,motivo,obs,feito_por,feito_por_nome,feito_em').eq('mes_id', id).eq('removido', false).order('dia')); } catch (e) { aj = []; }
+      return { mes, cel, log, aj };
     },
+    async ajustar(id, m, d, min, mot, obs) { return chk(await sb.rpc('escala_ajustar', { p_mes: id, p_militar: m, p_dia: d, p_minutos: min, p_motivo: mot, p_obs: obs })); },
     async aplicar(id, cel, cfg, versao, desc) { return chk(await sb.rpc('escala_aplicar', { p_mes: id, p_celulas: cel, p_config: cfg, p_versao: versao, p_descricao: desc })); },
     async desfazer(id, lote) { return chk(await sb.rpc('escala_desfazer', lote ? { p_mes: id, p_lote: lote } : { p_mes: id })); },
     async lancado(id) { chk(await sb.rpc('escala_marcar_lancado', { p_mes: id })); },
@@ -350,6 +353,7 @@ const meu = (l) => !!(S.user && l.feito_por === S.user.id);
 let M = null;        // { id, titulo, ano, mes, config, versao }
 let CEL = {};        // 'militar_dia' -> código (só o que difere da base)
 let LOG = [];        // histórico (mais novo primeiro)
+let AJ = [];         // realizado: ajustes de horas (prorrogação, falta, troca na hora) com justificativa
 let P = [], FN = {}, ND = 31, day = 0, sel = null, foco = null, AL = [], CR = {};
 let fila = Promise.resolve(), pendentes = 0, desassinar = null, recarregarT = null;
 const LKEY = 'escala70-pref';
@@ -379,7 +383,9 @@ const isAus = (c) => AUS[c] !== undefined;
 // ---------- banco de horas (minutos) ----------
 const fmtBH = (m) => { const a = Math.abs(Math.round(m)); return (m > 0 ? '+' : m < 0 ? '-' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); };
 const previstoMin = (p) => (p.previsto != null ? p.previsto : prm().H * 60);
-const horasAte = (p, ate) => { let h = 0; for (let d = 1; d <= Math.min(ate, ND); d++) h += horas(p, code(p, d), d); return h; };
+const ajMin = (p, ate) => AJ.reduce((t, a) => t + (a.militar_id === p.id && a.dia <= (ate || ND) ? a.minutos : 0), 0);
+const horasAte = (p, ate) => { let h = 0; for (let d = 1; d <= Math.min(ate, ND); d++) h += horas(p, code(p, d), d); return h + ajMin(p, ate) / 60; };
+const MOTIVO = { prorrogacao: 'prorrogação', falta: 'falta', troca: 'troca na hora', outro: 'outro' };
 const bancoMin = (p, ate) => Math.round(horasAte(p, ate || ND) * 60) - (ate && ate < ND ? Math.round(previstoMin(p) * ate / ND) : previstoMin(p)) + (p.saldoAnt || 0);
 const isOff = (c) => FOLGA.includes(c ?? '');
 const isFora = (c) => c === '-'; // ainda não se apresentou ou já saiu do pelotão
@@ -734,7 +740,7 @@ function resumoMil(p) {
       P.forEach((x) => { if (x.id !== p.id && code(x, d) === c) r.par[x.id] = (r.par[x.id] || 0) + 1; }); }
     else { cur = 0; curH = 0; if (isAus(c)) r.aus[c] = (r.aus[c] || 0) + 1; else if (isOff(c)) r.folga++; }
   }
-  r.alt = logCel().filter((l) => l.militar_id === p.id).length;
+  r.alt = logCel().filter((l) => l.militar_id === p.id).length; r.aj = ajMin(p); r.h += r.aj / 60;
   return r;
 }
 function renderHist() {
@@ -753,6 +759,8 @@ function renderHist() {
     if (por.DISP) h += '<p><b>De folga:</b> ' + por.DISP.map((p) => esc(nome(p))).join(', ') + '</p>';
     const al = AL.filter((a) => a.d === d && (a.v === 'alto' || a.v === 'medio'));
     if (al.length) h += '<h3 style="border-color:#c62828">Pendências deste dia</h3><ul>' + al.map((a) => '<li>' + esc(a.t) + '</li>').join('') + '</ul>';
+    const ajd = AJ.filter((a) => a.dia === d);
+    if (ajd.length) h += '<h3 style="border-color:#b7791f">Realizado neste dia</h3><ul>' + ajd.map((a) => { const p = pid2(a.militar_id); return '<li><b>' + esc(p ? nome(p) : '') + '</b>: ' + esc(MOTIVO[a.motivo] || a.motivo) + ' ' + fmtBH(a.minutos) + ' – ' + esc(a.obs) + '</li>'; }).join('') + '</ul>';
     const lg = logCel().filter((l) => l.dia === d);
     h += '<h3 style="border-color:var(--line)">Alterações registradas neste dia (' + lg.length + ')</h3>' + (lg.length ? '<table><tr><th>Quando / quem</th><th>Militar</th><th>Mudança</th></tr>' + lg.map((l) => { const p = pid2(l.militar_id); return '<tr><td>' + esc(quando(l)) + '<br><small class="muted">' + esc(l.feito_por_nome || '') + '</small></td><td>' + esc(p ? nome(p) : '#' + l.militar_id) + '</td><td>' + esc((l.antes ?? (p ? base(p, d) : '?')) + ' → ' + (l.depois ?? (p ? base(p, d) : '?'))) + (l.descricao ? '<br><small class="muted">' + esc(l.descricao) + '</small>' : '') + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">Nenhuma alteração: o dia está como foi montado.</p>');
   } else if (hiV === 'mil') {
@@ -762,7 +770,9 @@ function renderHist() {
     h += '<h3>' + esc(nome(p)) + ' · ' + esc(grupoDe(p)) + ' · ' + esc(equipeReal(p).txt || '') + '</h3>';
     h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + r.s + '</b>serviços</div><div style="background:#2b4c7e"><b>' + fmtH(r.h) + '</b>horas no mês</div><div style="background:' + (bancoMin(p) < -600 ? '#c62828' : bancoMin(p) > 60 ? '#2e7d55' : '#b7791f') + '"><b>' + fmtBH(bancoMin(p)) + '</b>banco no fim do mês</div></div>';
     if (dica) h += '<p><b>Banco de horas:</b> ' + esc(dica) + '</p>';
-    h += '<table><tr><td>Serviços noturnos</td><td class="n">' + r.noite + '</td></tr><tr><td>Serviços em sábado/domingo</td><td class="n">' + r.fds + '</td></tr><tr><td>Folgas</td><td class="n">' + r.folga + '</td></tr><tr><td>Maior sequência de serviços seguidos</td><td class="n">' + r.seq + (r.seq > 1 ? ' (a partir do dia ' + r.seqDe + ')' : '') + '</td></tr><tr><td>Afastamentos</td><td class="n">' + (Object.entries(r.aus).map(([c, n]) => n + ' ' + (AUS_NOME[c] || c)).join(', ') || '—') + '</td></tr><tr><td>Funções</td><td class="n">' + Object.entries(r.fn).sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' ×' + n).join(', ') + '</td></tr><tr><td>Com quem mais trabalhou</td><td class="n">' + Object.entries(r.par).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => esc(nome(pid2(+id))) + ' ×' + n).join(', ') + '</td></tr><tr><td>Alterações na escala dele</td><td class="n">' + r.alt + '</td></tr></table>';
+    h += '<table><tr><td>Serviços noturnos</td><td class="n">' + r.noite + '</td></tr><tr><td>Serviços em sábado/domingo</td><td class="n">' + r.fds + '</td></tr><tr><td>Folgas</td><td class="n">' + r.folga + '</td></tr><tr><td>Maior sequência de serviços seguidos</td><td class="n">' + r.seq + (r.seq > 1 ? ' (a partir do dia ' + r.seqDe + ')' : '') + '</td></tr><tr><td>Afastamentos</td><td class="n">' + (Object.entries(r.aus).map(([c, n]) => n + ' ' + (AUS_NOME[c] || c)).join(', ') || '—') + '</td></tr><tr><td>Funções</td><td class="n">' + Object.entries(r.fn).sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' ×' + n).join(', ') + '</td></tr><tr><td>Com quem mais trabalhou</td><td class="n">' + Object.entries(r.par).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => esc(nome(pid2(+id))) + ' ×' + n).join(', ') + '</td></tr><tr><td>Alterações na escala dele</td><td class="n">' + r.alt + '</td></tr><tr><td>Realizado (prorrogações, faltas, trocas)</td><td class="n">' + (r.aj ? fmtBH(r.aj) : '—') + '</td></tr></table>';
+    const ajs = AJ.filter((a) => a.militar_id === p.id);
+    if (ajs.length) h += '<h3 style="border-color:var(--line)">Realizado</h3><ul>' + ajs.map((a) => '<li>Dia ' + a.dia + ': ' + esc(MOTIVO[a.motivo] || a.motivo) + ' ' + fmtBH(a.minutos) + ' – ' + esc(a.obs) + ' <small class="muted">(' + esc(a.feito_por_nome || '') + ')</small></li>').join('') + '</ul>';
     h += '<h3>Dia a dia</h3><div class="scroll" style="max-height:none"><table><tr><th>Dia</th><th>Serviço</th><th>Horas</th></tr>' + Array.from({ length: ND }, (_, i) => { const d = i + 1, c = code(p, d), hh = horas(p, c, d); return '<tr' + (d === day ? ' style="background:var(--card)"' : '') + '><td>' + d + ' ' + dsem(d) + '</td><td><b>' + esc(c) + '</b> <small class="muted">' + esc(descCode(c)) + '</small>' + (mudou(p, d) ? ' <small style="color:var(--orx)">(alterado)</small>' : '') + '</td><td class="n">' + (hh ? fmtH(hh) : '') + '</td></tr>'; }).join('') + '</table></div>';
     const lg = logCel().filter((l) => l.militar_id === p.id);
     if (lg.length) h += '<h3 style="border-color:var(--line)">Histórico de alterações</h3><ul>' + lg.map((l) => '<li>' + esc(quando(l)) + ' · ' + esc(l.feito_por_nome || '') + ' · dia ' + l.dia + ': ' + esc((l.antes ?? base(p, l.dia)) + ' → ' + (l.depois ?? base(p, l.dia))) + '</li>').join('') + '</ul>';
@@ -826,7 +836,9 @@ function relatorioCmt() {
   h += '<h3>3. Banco de horas (projeção até o dia ' + ND + ')</h3><p><b>Devendo 10h ou mais:</b> ' + (deve.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p><p><b>Com horas a mais:</b> ' + (sobra.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p>' + (carga.length ? '<p><b>Acima do limite de horas:</b> ' + carga.length + ' militar(es).</p>' : '');
   h += '<h3>4. Afastamentos (dias no mês)</h3><p>' + (Object.entries(aus).map(([c, n]) => n + ' ' + esc(AUS_NOME[c] || 'afastamento')).join(' · ') || 'Nenhum.') + '</p>';
   h += '<h3>5. Alterações na escala</h3><p>' + lg.length + ' alterações registradas' + (lg.length ? ': ' + Object.entries(porQuem).map(([q, n]) => esc(q) + ' (' + n + ')').join(', ') : '') + '. Cada alteração fica no histórico com autor, data e hora.</p>';
-  h += '<h3>6. Pendências graves</h3>' + (graves.length ? '<ul>' + graves.slice(0, 20).map((a) => '<li>' + esc(a.t) + '</li>').join('') + (graves.length > 20 ? '<li>… e mais ' + (graves.length - 20) + '</li>' : '') + '</ul>' : '<p>Nenhuma.</p>');
+  { const pm = {}; AJ.forEach((a) => { const k = a.motivo; pm[k] = pm[k] || { n: 0, m: 0 }; pm[k].n++; pm[k].m += a.minutos; });
+    h += '<h3>6. Realizado (o que mudou na hora)</h3><p>' + (Object.entries(pm).map(([k, o]) => o.n + ' ' + esc(MOTIVO[k]) + ' (' + fmtBH(o.m) + ')').join(' · ') || 'Nenhum lançamento.') + '</p>'; }
+  h += '<h3>7. Pendências graves</h3>' + (graves.length ? '<ul>' + graves.slice(0, 20).map((a) => '<li>' + esc(a.t) + '</li>').join('') + (graves.length > 20 ? '<li>… e mais ' + (graves.length - 20) + '</li>' : '') + '</ul>' : '<p>Nenhuma.</p>');
   h += '<p style="margin-top:36px">______________________________________<br>Responsável pela escala</p></div>';
   const txt = ['*Relatório da escala – ' + M.titulo + '*', ativos.length + ' militares · ' + graves.length + ' pendências graves · ' + deve.length + ' devendo horas · ' + sobra.length + ' com sobra',
     ...Object.entries(cob).filter(([, o]) => o.falta.length).map(([c, o]) => c + ': ' + o.ok + '/' + o.dias + ' dias completos'),
@@ -1002,11 +1014,20 @@ function abrirMilitar(pid) {
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Grupo (base)</h3><label>Onde ele fica normalmente<select id="meG">' + GRUPOS.map((g) => '<option' + (g === grupoDe(p) ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label><p class="hint">Ao faltar gente numa função, a sugestão procura primeiro no grupo dela, depois nos folguistas (coringa) e só então nos outros.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Equipe / função</h3><div>' + (p.eq || []).map((e, i) => '<div class="drow"><span>' + (i === 0 ? 'Desde o início' : 'A partir do dia ' + e.desde) + ': <b>' + esc(e.txt) + '</b>' + (e.cmt ? ' · comandante' : '') + '</span>' + (i ? '<button class="btn" data-del="' + i + '">Remover</button>' : '') + '</div>').join('') + '</div>';
   html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meS" type="checkbox" checked style="width:22px;height:22px"> Passar a seguir os dias de serviço da equipe</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
+  { const meus = AJ.filter((a) => a.militar_id === pid), t = meus.reduce((x, a) => x + a.minutos, 0);
+    html += '<h3 style="margin:14px 0 4px;font-size:16px">Realizado (o que mudou na hora)</h3><p class="hint">Prorrogação de turno, falta ou troca feita no dia. Entra no banco de horas, fica no histórico com quem lançou e a justificativa.</p>' +
+      (meus.length ? meus.map((a) => '<div class="drow"><span>Dia ' + a.dia + ' · <b>' + esc(MOTIVO[a.motivo] || a.motivo) + ' ' + fmtBH(a.minutos) + '</b><br><small class="muted">' + esc(a.obs) + ' – ' + esc(a.feito_por_nome || '') + '</small></span></div>').join('') + '<p class="hint">Total do realizado: <b>' + fmtBH(t) + '</b>. Para tirar um lançamento, use "Desfazer esta" em Últimas alterações.</p>' : '') +
+      '<div class="two"><label>Dia<input id="ajD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>O que houve<select id="ajM"><option value="prorrogacao">Prorrogação (horas a mais)</option><option value="falta">Falta (desconta o serviço)</option><option value="troca">Troca feita na hora</option><option value="outro">Outro</option></select></label></div>' +
+      '<div class="two"><label>Horas (+ ou −, ex.: +1:30)<input id="ajH" placeholder="+1:30"></label><label>Justificativa<input id="ajO" maxlength="200" placeholder="Ex.: ocorrência de roubo às 16h50"></label></div><button class="btn pri" id="ajOk">Lançar no realizado</button>';
+  }
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Alertas deste militar</h3><ul>' + (al.map((a) => '<li>' + esc(a.t) + '</li>').join('') || '<li>Nenhum.</li>') + '</ul>';
   $('dmB').innerHTML = html; $('dmB').dataset.p = pid;
   if (!$('dMil').open) $('dMil').showModal();
 }
 $('dmB').onchange = (e) => {
+  if (e.target.id === 'ajM' || e.target.id === 'ajD') { const p = P.find((x) => x.id === +$('dmB').dataset.p), d = +$('ajD').value;
+    if ($('ajM').value === 'falta' && d >= 1 && d <= ND) { const h = horas(p, code(p, d), d); $('ajH').value = h ? fmtBH(-Math.round(h * 60)) : ''; if (!h) toastInfo('Nesse dia ele não está escalado em serviço.'); } return; }
+  if (['ajH', 'ajO'].includes(e.target.id)) return;
   if (e.target.id === 'meG') { const pid = +$('dmB').dataset.p, p = P.find((x) => x.id === pid), cfg = structuredClone(M.config); cfg.militares.find((y) => y.id === pid).grupo = e.target.value; gravar({ cfg, desc: nome(p) + ': grupo ' + e.target.value }); abrirMilitar(pid); return; }
   const s = e.target.closest('select[data-d]'); if (!s) return;
   const pid = +$('dmB').dataset.p, d = +s.dataset.d, p = P.find((x) => x.id === pid), c = s.value;
@@ -1015,8 +1036,19 @@ $('dmB').onchange = (e) => {
   if ((isAus(b) || isAus(atual)) && !isAus(c) && !isOff(c)) { $('dMil').close(); confirmar('Militar afastado', nome(p) + ' está de ' + AUS_NOME[isAus(atual) ? atual : b] + ' no dia ' + d + '. Escalar em ' + c + ' mesmo assim?', exec); return; }
   exec();
 };
-$('dmB').onclick = (e) => {
+$('dmB').onclick = async (e) => {
   const pid = +$('dmB').dataset.p, p = P.find((x) => x.id === pid);
+  if (e.target.id === 'ajOk') {
+    const d = +$('ajD').value, mot = $('ajM').value, obs = $('ajO').value.trim(), m = /^\s*([+-−]?)(\d{1,2})(?::(\d{1,2}))?\s*$/.exec($('ajH').value);
+    if (!(d >= 1 && d <= ND)) { toastErro('Dia inválido.'); return; }
+    if (!m) { toastErro('Horas no formato +1:30 ou -10:00.'); return; }
+    const min = (m[1] === '-' || m[1] === '−' || (mot === 'falta' && m[1] !== '+') ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0));
+    if (!min) { toastErro('Informe as horas.'); return; }
+    if (obs.length < 5) { toastErro('Escreva a justificativa.'); return; }
+    try { await api.ajustar(M.id, pid, d, min, mot, obs); await carregarMes(M.id, true); abrirMilitar(pid); toastInfo('Lançado no realizado: ' + nome(p) + ' ' + fmtBH(min) + ' no dia ' + d); }
+    catch (err) { toastErro('Não foi possível lançar: ' + (err.message || err)); }
+    return;
+  }
   if (e.target.id === 'mvOk') {
     let a = Math.max(1, +$('mvA').value || 1), b = Math.min(ND, +$('mvB').value || ND); if (a > b) [a, b] = [b, a];
     const c = $('mvC').value, so = $('mvF').checked, cel = [];
@@ -1641,7 +1673,7 @@ async function carregarMes(id, silencioso) {
   try { r = await Promise.race([api.carregar(id), new Promise((_, rej) => setTimeout(() => rej(new Error('o servidor demorou mais de 20 s para responder')), 20000))]); }
   catch (e) { if (n !== carregaN) return; if (M && silencioso) { toastErro('Não consegui atualizar: ' + (e.message || e)); return; } gate('<p class="err">Erro ao carregar: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
   if (n !== carregaN) return; // chegou uma carga mais nova
-  M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log;
+  M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log; AJ = r.aj || [];
   montar();
   pref.mes = id; salvaPref();
   $('gate').hidden = true; $('app').hidden = false;
@@ -1656,7 +1688,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // o supabase-js manda SIGNED_IN de novo quando a aba volta a ficar visível: só recomeça se a pessoa mudou de fato
 if (api.onAuth) api.onAuth(async (ev, session) => { if (iniciando) await iniciando; const novo = session && session.user ? session.user.id : null; if ((S.user ? S.user.id : null) !== novo) iniciar(); });
 
-window.__esc = { get M() { return M; }, get CEL() { return CEL; }, get AL() { return AL; }, get P() { return P; }, get day() { return day; }, set day(v) { day = v; render(); }, code, base, mover, render, alertas, podeSer, csvPlanilha, difLista, estadoNoLancamento, fila: () => fila };
+window.__esc = { get M() { return M; }, get CEL() { return CEL; }, get AL() { return AL; }, get P() { return P; }, get day() { return day; }, set day(v) { day = v; render(); }, code, base, mover, render, alertas, podeSer, csvPlanilha, difLista, estadoNoLancamento, bancoMin, abrirMilitar, get AJ() { return AJ; }, fila: () => fila };
 iniciar();
 })();
 </script>
