@@ -177,8 +177,9 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
 .bh h3{font-size:17px;margin:16px 0 6px;padding-left:8px;border-left:5px solid var(--ok)}
 .bh table{width:100%}.bh td,.bh th{text-align:left;white-space:normal}.bh td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .bh td.pos{color:var(--ok)}.bh td.neg{color:var(--bad)}.bh tr{cursor:pointer}
+#hiBar select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:15px;max-width:60vw}
 .bh .rec{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:14px;margin-top:14px}
-@media print{header .days,header .figs,header .sync,.abas,.bar,#sheet,#toast,.who,#mesSel{display:none!important}header{background:#fff}main,#abaMes{display:none!important}#abaBanco{display:block!important;padding:0}body{font-size:12px}}
+@media print{header .days,header .figs,header .sync,.abas,.bar,#sheet,#toast,.who,#mesSel{display:none!important}header{background:#fff}main,#abaMes{display:none!important}#abaBanco:not([hidden]),#abaHist:not([hidden]){display:block!important;padding:0}#hiSub{display:none!important}body{font-size:12px}}
 </style>
 </head>
 <body>
@@ -193,7 +194,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
     <span class="who" id="who"></span>
   </div>
   <div class="sync" id="sync"></div>
-  <div class="tabs abas" id="abas"><button data-aba="escala" class="on">Escala</button><button data-aba="banco">Banco de horas</button></div>
+  <div class="tabs abas" id="abas"><button data-aba="escala" class="on">Escala</button><button data-aba="banco">Banco de horas</button><button data-aba="hist">Histórico e análise</button></div>
   <div class="days" id="days" aria-label="Dias do mês"></div>
   <div class="figs" id="figs"></div>
 </div></header>
@@ -236,6 +237,12 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
   <div class="bar"><button class="btn" id="bhPrint">Imprimir / PDF</button><button class="btn" id="bhCopy">Copiar resumo (WhatsApp)</button><label style="display:flex;gap:6px;align-items:center;font-size:14px">Calcular até o dia <input id="bhAte" type="number" min="1" max="31" style="width:64px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 8px"></label></div>
   <div class="bhCards" id="bhCards"></div>
   <div id="bhB"></div>
+</section>
+<section class="month" id="abaHist" hidden>
+  <h2 id="hiT">Histórico e análise</h2>
+  <div class="tabs" id="hiSub"><button data-v="dia" class="on">Dia a dia</button><button data-v="mil">Por militar</button><button data-v="ana">Análise do mês</button></div>
+  <div class="bar" id="hiBar"></div>
+  <div id="hiB" class="bh"></div>
 </section>
 </div>
 
@@ -637,8 +644,9 @@ function render() {
   $('bNovo').textContent = MESES.some((m) => m.id === idProx) ? 'Abrir ' + pmx.nome + ' (já criado)' : 'Criar escala de ' + pmx.nome;
   $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
   $('abas').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.aba === aba));
-  $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('days').hidden = $('figs').hidden = aba !== 'escala';
+  $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('abaHist').hidden = aba !== 'hist'; $('days').hidden = $('figs').hidden = aba !== 'escala';
   if (aba === 'banco') renderBanco();
+  if (aba === 'hist') renderHist();
   mostraSync();
   if (sel !== null) abrirFolha(sel, true);
   else if (raiaAberta) abrirRaia(raiaAberta);
@@ -654,15 +662,24 @@ function foraRanking(p) {
   return '';
 }
 function folgaMin(p) { const e = equipeReal(p); const t = e.f && tt(e.f, ND); return t ? Math.round(hrs(t[0], t[1]) * 60) : 600; }
+function dicaFim(p) {
+  if (foraRanking(p)) return '';
+  const b = bancoMin(p, ND), fm = folgaMin(p);
+  let t = 'Até o fim do mês: ' + fmtBH(b) + ' – ';
+  if (b > 60) { const n = Math.floor(b / fm); t += n >= 1 ? 'sugere-se ' + n + ' folga' + (n > 1 ? 's' : '') : 'sugere-se dispensa de algumas horas'; }
+  else if (b > -600) t += 'em dia, escala normal';
+  else { const n = Math.ceil(-b / fm); t += 'sugere-se cobrir ' + n + ' serviço' + (n > 1 ? 's' : ''); }
+  return t;
+}
 function renderBanco() {
   const ate = Math.min(ND, bhAte || ND);
-  $('bhT').textContent = 'Banco de horas – ' + M.titulo + (ate < ND ? ' (até o dia ' + ate + ')' : ' (projeção até o dia ' + ND + ')');
+  $('bhT').textContent = 'Banco de horas – ' + M.titulo + (ate < ND ? ' (até o dia ' + ate + ')' : ' (projeção até o dia ' + ND + ' – recalcula a cada mudança na escala)');
   if (document.activeElement !== $('bhAte')) $('bhAte').value = ate;
   const lin = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate), h: horasAte(p, ate), fora: foraRanking(p), g: grupoDe(p) }));
   const rk = lin.filter((x) => !x.fora), mais = rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b), dia = rk.filter((x) => x.b <= 60 && x.b > -600).sort((a, b) => b.b - a.b), deve = rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b), fora = lin.filter((x) => x.fora);
   $('bhCards').innerHTML = '<div style="background:#2e7d55"><b>' + mais.length + '</b>com horas a mais</div><div style="background:#b7791f"><b>' + dia.length + '</b>em dia (+1h a -9:59)</div><div style="background:#c62828"><b>' + deve.length + '</b>devendo (-10h ou mais)</div>';
   const cls = (m) => (m > 0 ? 'pos' : m < 0 ? 'neg' : '');
-  const linha = (x, i, extra) => '<tr data-p="' + x.p.id + '"><td>' + (i + 1) + '</td><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(x.g) + '</small></td><td class="n">' + fmtH(x.h) + '</td><td class="n" data-saldo="' + x.p.id + '" title="Toque para alterar o saldo do mês anterior" style="text-decoration:underline dotted">' + fmtBH(x.p.saldoAnt || 0) + '</td><td class="n ' + cls(x.b) + '">' + fmtBH(x.b) + '</td>' + (extra ? '<td>' + extra(x) + '</td>' : '') + '</tr>';
+  const linha = (x, i, extra) => '<tr data-p="' + x.p.id + '"><td>' + (i + 1) + '</td><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(x.g) + '</small></td><td class="n">' + fmtH(x.h) + '</td><td class="n" data-saldo="' + x.p.id + '" title="Toque para alterar o saldo do mês anterior" style="text-decoration:underline dotted">' + fmtBH(x.p.saldoAnt || 0) + '</td><td class="n ' + cls(x.b) + '">' + fmtBH(x.b) + (dicaFim(x.p) ? '<br><small class="muted" style="white-space:normal;font-weight:400">' + esc(dicaFim(x.p)) + '</small>' : '') + '</td>' + (extra ? '<td>' + extra(x) + '</td>' : '') + '</tr>';
   const cab = (extra) => '<tr><th>#</th><th>Militar</th><th style="text-align:right">Horas</th><th style="text-align:right">Saldo ant.</th><th style="text-align:right">Banco</th>' + (extra ? '<th>' + extra + '</th>' : '') + '</tr>';
   const folgas = (x) => { const n = Math.floor(x.b / folgaMin(x.p)); return n >= 1 ? n + ' folga(s)' : '—'; };
   let h = '<div class="bh">';
@@ -674,12 +691,99 @@ function renderBanco() {
   h += '<div class="rec"><b>Recomendação:</b> ' + (mais.length ? 'folgas para ' + nm(mais.filter((x) => x.b >= folgaMin(x.p))) + '. ' : '') + (deve.length ? 'As vagas abertas podem ser cobertas por quem deve horas: ' + nm(deve) + '. ' : '') + 'Ao tocar numa função para escalar alguém, dentro do mesmo grupo aparece primeiro quem deve mais horas.<br><b>Referência:</b> 1 folga de RP/MP ≈ 10h · RP2 ≈ 10h10 · MP noite/TM ≈ 10h40.</div></div>';
   $('bhB').innerHTML = h;
 }
+// ---------- histórico e análise ----------
+let hiV = 'dia', hiDia = null, hiMil = null;
+const ehNoite = (c, d) => { const t = isOp(c) && tt(c, d); return !!(t && (noturno(t[0], t[1]) > 0 || t[0] >= '18:00')); };
+const ehFds = (d) => { const w = new Date(M.ano, M.mes - 1, d).getDay(); return w === 0 || w === 6; };
+const quando = (l) => new Date(l.feito_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const logCel = () => LOG.filter((l) => l.tipo === 'celula' && !l.desfeito);
+const pid2 = (id) => P.find((x) => x.id === id);
+function resumoMil(p) {
+  const r = { s: 0, h: 0, noite: 0, fds: 0, folga: 0, aus: {}, fn: {}, seq: 0, seqDe: 0, seqH: 0, par: {}, alt: 0 };
+  let cur = 0, curH = 0;
+  for (let d = 1; d <= ND; d++) {
+    const c = code(p, d); r.h += horas(p, c, d);
+    if (isOp(c)) { r.s++; cur++; curH += horas(p, c, d); if (cur > r.seq || (cur === r.seq && curH > r.seqH)) { r.seq = cur; r.seqDe = d - cur + 1; r.seqH = curH; } r.fn[c] = (r.fn[c] || 0) + 1; if (ehNoite(c, d)) r.noite++; if (ehFds(d)) r.fds++;
+      P.forEach((x) => { if (x.id !== p.id && code(x, d) === c) r.par[x.id] = (r.par[x.id] || 0) + 1; }); }
+    else { cur = 0; curH = 0; if (isAus(c)) r.aus[c] = (r.aus[c] || 0) + 1; else if (isOff(c)) r.folga++; }
+  }
+  r.alt = logCel().filter((l) => l.militar_id === p.id).length;
+  return r;
+}
+function renderHist() {
+  $('hiSub').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === hiV));
+  $('hiT').textContent = 'Histórico e análise – ' + M.titulo;
+  const ativos = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora));
+  let h = '', bar = '';
+  if (hiV === 'dia') {
+    const d = hiDia || day;
+    bar = '<label style="display:flex;gap:6px;align-items:center;font-size:14px">Dia <select id="hiD">' + Array.from({ length: ND }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === d ? ' selected' : '') + '>' + (i + 1) + ' ' + dsem(i + 1) + '</option>').join('') + '</select></label><button class="btn" id="hiPrint">Imprimir / PDF</button>';
+    const por = {}; ativos.forEach((p) => { const c = code(p, d); if (isFora(c)) return; const k = isOp(c) ? c : isAus(c) ? 'AUS' : isOff(c) ? 'DISP' : c; (por[k] = por[k] || []).push(p); });
+    h += '<h3>' + dsem(d) + ', ' + d + '/' + String(M.mes).padStart(2, '0') + ' – quem trabalhou</h3><table><tr><th>Serviço</th><th>Horário</th><th>Militares</th></tr>';
+    M.config.funcoes.filter((f) => por[f.c]).forEach((f) => { const t = tt(f.c, d); h += '<tr><td><b>' + esc(f.c) + '</b><br><small class="muted">' + esc(f.n) + '</small></td><td>' + (t ? t[0] + '–' + t[1] : '') + '</td><td>' + por[f.c].map((p) => esc(nome(p)) + (mudou(p, d) ? ' <small style="color:var(--warn)">(alterado)</small>' : '')).join('<br>') + '</td></tr>'; });
+    h += '</table>';
+    if (por.AUS) h += '<p><b>Afastados:</b> ' + por.AUS.map((p) => esc(nome(p)) + ' (' + esc(AUS_NOME[code(p, d)] || code(p, d)) + ')').join(', ') + '</p>';
+    if (por.DISP) h += '<p><b>De folga:</b> ' + por.DISP.map((p) => esc(nome(p))).join(', ') + '</p>';
+    const al = AL.filter((a) => a.d === d && (a.v === 'alto' || a.v === 'medio'));
+    if (al.length) h += '<h3 style="border-color:#c62828">Pendências deste dia</h3><ul>' + al.map((a) => '<li>' + esc(a.t) + '</li>').join('') + '</ul>';
+    const lg = logCel().filter((l) => l.dia === d);
+    h += '<h3 style="border-color:var(--line)">Alterações registradas neste dia (' + lg.length + ')</h3>' + (lg.length ? '<table><tr><th>Quando / quem</th><th>Militar</th><th>Mudança</th></tr>' + lg.map((l) => { const p = pid2(l.militar_id); return '<tr><td>' + esc(quando(l)) + '<br><small class="muted">' + esc(l.feito_por_nome || '') + '</small></td><td>' + esc(p ? nome(p) : '#' + l.militar_id) + '</td><td>' + esc((l.antes ?? (p ? base(p, d) : '?')) + ' → ' + (l.depois ?? (p ? base(p, d) : '?'))) + (l.descricao ? '<br><small class="muted">' + esc(l.descricao) + '</small>' : '') + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">Nenhuma alteração: o dia está como foi montado.</p>');
+  } else if (hiV === 'mil') {
+    const p = pid2(hiMil) || ativos.find((x) => x.g !== 'PCS' && x.g !== 'ASP') || ativos[0]; hiMil = p.id;
+    bar = '<label style="display:flex;gap:6px;align-items:center;font-size:14px">Militar <select id="hiM">' + ativos.map((x) => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(nome(x)) + '</option>').join('') + '</select></label><button class="btn" id="hiPrint">Imprimir / PDF</button><button class="btn" id="hiCopy">Copiar resumo (WhatsApp)</button>';
+    const r = resumoMil(p), dica = dicaFim(p);
+    h += '<h3>' + esc(nome(p)) + ' · ' + esc(grupoDe(p)) + ' · ' + esc(equipeReal(p).txt || '') + '</h3>';
+    h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + r.s + '</b>serviços</div><div style="background:#2b4c7e"><b>' + fmtH(r.h) + '</b>horas no mês</div><div style="background:' + (bancoMin(p) < -600 ? '#c62828' : bancoMin(p) > 60 ? '#2e7d55' : '#b7791f') + '"><b>' + fmtBH(bancoMin(p)) + '</b>banco no fim do mês</div></div>';
+    if (dica) h += '<p><b>Banco de horas:</b> ' + esc(dica) + '</p>';
+    h += '<table><tr><td>Serviços noturnos</td><td class="n">' + r.noite + '</td></tr><tr><td>Serviços em sábado/domingo</td><td class="n">' + r.fds + '</td></tr><tr><td>Folgas</td><td class="n">' + r.folga + '</td></tr><tr><td>Maior sequência de serviços seguidos</td><td class="n">' + r.seq + (r.seq > 1 ? ' (a partir do dia ' + r.seqDe + ')' : '') + '</td></tr><tr><td>Afastamentos</td><td class="n">' + (Object.entries(r.aus).map(([c, n]) => n + ' ' + (AUS_NOME[c] || c)).join(', ') || '—') + '</td></tr><tr><td>Funções</td><td class="n">' + Object.entries(r.fn).sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' ×' + n).join(', ') + '</td></tr><tr><td>Com quem mais trabalhou</td><td class="n">' + Object.entries(r.par).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => esc(nome(pid2(+id))) + ' ×' + n).join(', ') + '</td></tr><tr><td>Alterações na escala dele</td><td class="n">' + r.alt + '</td></tr></table>';
+    h += '<h3>Dia a dia</h3><div class="scroll" style="max-height:none"><table><tr><th>Dia</th><th>Serviço</th><th>Horas</th></tr>' + Array.from({ length: ND }, (_, i) => { const d = i + 1, c = code(p, d), hh = horas(p, c, d); return '<tr' + (d === day ? ' style="background:var(--card)"' : '') + '><td>' + d + ' ' + dsem(d) + '</td><td><b>' + esc(c) + '</b> <small class="muted">' + esc(descCode(c)) + '</small>' + (mudou(p, d) ? ' <small style="color:var(--warn)">(alterado)</small>' : '') + '</td><td class="n">' + (hh ? fmtH(hh) : '') + '</td></tr>'; }).join('') + '</table></div>';
+    const lg = logCel().filter((l) => l.militar_id === p.id);
+    if (lg.length) h += '<h3 style="border-color:var(--line)">Histórico de alterações</h3><ul>' + lg.map((l) => '<li>' + esc(quando(l)) + ' · ' + esc(l.feito_por_nome || '') + ' · dia ' + l.dia + ': ' + esc((l.antes ?? base(p, l.dia)) + ' → ' + (l.depois ?? base(p, l.dia))) + '</li>').join('') + '</ul>';
+  } else {
+    bar = '<button class="btn" id="hiPrint">Imprimir / PDF</button><button class="btn" id="hiCopy">Copiar análise (WhatsApp)</button>';
+    const op = ativos.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && !foraRanking(p)).map((p) => ({ p, r: resumoMil(p) }));
+    const med = (k, l) => (l || op).reduce((a, x) => a + x.r[k], 0) / ((l || op).length || 1);
+    const mS = med('s'), mN = med('noite'), mF = med('fds');
+    const chave = (p) => equipeReal(p).f || grupoDe(p), rotulo = (p) => equipeReal(p).f ? 'da ' + equipeReal(p).f : 'do grupo ' + grupoDe(p);
+    const doGrupo = (x) => op.filter((y) => chave(y.p) === chave(x.p));
+    const mg = (x, k) => med(k, doGrupo(x));
+    const alto = (v, m, n) => n >= 3 && m > 0 && v >= Math.max(m * 1.3, m + 2);
+    const altoG = (x, k) => alto(x.r[k], mg(x, k), doGrupo(x).length);
+    const longa = (x) => x.r.seq >= 5 || (x.r.seq >= 4 && x.r.seqH > 40);
+    const pontos = [];
+    op.filter((x) => altoG(x, 'noite')).forEach((x) => pontos.push(nome(x.p) + ': ' + x.r.noite + ' serviços noturnos (média ' + rotulo(x.p) + ': ' + mg(x, 'noite').toFixed(1) + ')'));
+    op.filter((x) => altoG(x, 'fds')).forEach((x) => pontos.push(nome(x.p) + ': ' + x.r.fds + ' serviços em fim de semana (média ' + rotulo(x.p) + ': ' + mg(x, 'fds').toFixed(1) + ')'));
+    op.filter((x) => altoG(x, 's')).forEach((x) => pontos.push(nome(x.p) + ': ' + x.r.s + ' serviços no mês (média ' + rotulo(x.p) + ': ' + mg(x, 's').toFixed(1) + ')'));
+    op.filter(longa).forEach((x) => pontos.push(nome(x.p) + ': ' + x.r.seq + ' serviços seguidos (' + fmtH(x.r.seqH) + ') a partir do dia ' + x.r.seqDe));
+    const pares = {}; op.forEach((x) => Object.entries(x.r.par).forEach(([id, n]) => { if (+id > x.p.id) pares[x.p.id + '_' + id] = n; }));
+    const topPar = Object.entries(pares).sort((a, b) => b[1] - a[1]).slice(0, 3).filter((e) => e[1] >= 8);
+    topPar.forEach(([k, n]) => { const [a, b] = k.split('_').map((v) => pid2(+v)); if (a && b) pontos.push(nome(a) + ' e ' + nome(b) + ' trabalharam juntos ' + n + ' vezes – considerar variar a equipe'); });
+    const lg = logCel(), porDia = {}, porQuem = {}, porMil = {};
+    lg.forEach((l) => { porDia[l.dia] = (porDia[l.dia] || 0) + 1; porQuem[l.feito_por_nome || '?'] = (porQuem[l.feito_por_nome || '?'] || 0) + 1; porMil[l.militar_id] = (porMil[l.militar_id] || 0) + 1; });
+    const pend = {}; AL.filter((a) => a.v === 'alto' && a.d).forEach((a) => { pend[a.d] = (pend[a.d] || 0) + 1; });
+    const deve = op.filter((x) => bancoMin(x.p) <= -600).length, sobra = op.filter((x) => bancoMin(x.p) > 60).length;
+    h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + lg.length + '</b>alterações no mês</div><div style="background:' + (Object.keys(pend).length ? '#c62828' : '#2e7d55') + '"><b>' + Object.keys(pend).length + '</b>dias com pendência</div><div style="background:#b7791f"><b>' + deve + ' / ' + sobra + '</b>devendo / com sobra de horas</div></div>';
+    h += '<div class="rec"><b>Pontos de atenção:</b>' + (pontos.length ? '<ul>' + pontos.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : ' nenhum desequilíbrio relevante de noturnos, fins de semana ou sequências.') + (Object.keys(pend).length ? '<b>Dias com pendência:</b> ' + Object.keys(pend).map((d) => d + ' (' + pend[d] + ')').join(', ') : '') + '</div>';
+    h += '<h3>Distribuição por militar (operacionais)</h3><div class="scroll" style="max-height:none"><table><tr><th>Militar</th><th style="text-align:right">Serv.</th><th style="text-align:right">Noite</th><th style="text-align:right">Fds</th><th style="text-align:right">Seq.</th><th style="text-align:right">Alt.</th><th style="text-align:right">Banco</th></tr>' + op.sort((a, b) => grupoDe(a.p).localeCompare(grupoDe(b.p)) || b.r.s - a.r.s).map((x) => { const bm = bancoMin(x.p); return '<tr data-hm="' + x.p.id + '"><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(grupoDe(x.p)) + '</small></td><td class="n' + (altoG(x, 's') ? ' neg' : '') + '">' + x.r.s + '</td><td class="n' + (altoG(x, 'noite') ? ' neg' : '') + '">' + x.r.noite + '</td><td class="n' + (altoG(x, 'fds') ? ' neg' : '') + '">' + x.r.fds + '</td><td class="n' + (longa(x) ? ' neg' : '') + '">' + x.r.seq + '</td><td class="n">' + x.r.alt + '</td><td class="n ' + (bm > 0 ? 'pos' : bm < 0 ? 'neg' : '') + '">' + fmtBH(bm) + '</td></tr>'; }).join('') + '<tr><td><i>Média</i></td><td class="n">' + mS.toFixed(1) + '</td><td class="n">' + mN.toFixed(1) + '</td><td class="n">' + mF.toFixed(1) + '</td><td></td><td></td><td></td></tr></table></div>';
+    h += '<h3 style="border-color:var(--line)">Quem alterou a escala</h3><p>' + (Object.entries(porQuem).map(([q, n]) => esc(q) + ': ' + n).join(' · ') || 'Nenhuma alteração.') + '</p>';
+    const topDias = Object.entries(porDia).sort((a, b) => b[1] - a[1]).slice(0, 5), topMil = Object.entries(porMil).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (topDias.length) h += '<p><b>Dias mais alterados:</b> ' + topDias.map(([d, n]) => d + ' (' + n + ')').join(', ') + '<br><b>Militares mais mexidos:</b> ' + topMil.map(([id, n]) => esc(nome(pid2(+id)) || '') + ' (' + n + ')').join(', ') + '</p>';
+    h += '<p class="muted">Noturno = serviço que começa às 18h ou depois, ou que passa pelo período das 23h às 05h. Fds = sábado ou domingo. Seq. = maior sequência de dias seguidos de serviço. Em vermelho: 30% acima da média de quem faz o mesmo serviço (e ao menos 2 a mais) – a comparação é entre colegas do mesmo serviço porque quem é da RP2 ou MP noite naturalmente tem mais noturnos – ou 5+ serviços seguidos (4+ se passarem de 40h).</p>';
+    window.__hiTxt = ['*Análise da escala – ' + M.titulo + '*', lg.length + ' alterações no mês · ' + Object.keys(pend).length + ' dias com pendência · ' + deve + ' devendo horas · ' + sobra + ' com sobra', '', '*Pontos de atenção:*', ...(pontos.length ? pontos : ['nenhum desequilíbrio relevante'])].join('\n');
+  }
+  if (hiV === 'mil') { const p = pid2(hiMil), r = resumoMil(p); window.__hiTxt = ['*' + nome(p) + ' – ' + M.titulo + '*', r.s + ' serviços · ' + fmtH(r.h) + ' · ' + r.noite + ' noturnos · ' + r.fds + ' em fim de semana', dicaFim(p) ? 'Banco de horas – ' + dicaFim(p) : ''].join('\n'); }
+  $('hiBar').innerHTML = bar; $('hiB').innerHTML = h;
+}
+$('hiSub').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; hiV = b.dataset.v; renderHist(); };
+$('hiBar').onchange = (e) => { if (e.target.id === 'hiD') hiDia = +e.target.value; if (e.target.id === 'hiM') hiMil = +e.target.value; renderHist(); };
+$('hiBar').onclick = (e) => { if (e.target.id === 'hiPrint') window.print(); if (e.target.id === 'hiCopy') copiar(window.__hiTxt || '', 'Resumo'); };
+$('hiB').onclick = (e) => { const tr = e.target.closest('tr[data-hm]'); if (tr) { hiMil = +tr.dataset.hm; hiV = 'mil'; renderHist(); window.scrollTo({ top: 0 }); } };
 function textoBanco() {
   const ate = Math.min(ND, bhAte || ND);
   const rk = P.filter((p) => !foraRanking(p) && !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate) }));
   const L = ['*Banco de horas – ' + M.titulo + '*', ate < ND ? '_até o dia ' + ate + '_' : '_projeção até o dia ' + ND + ' com a escala lançada_', ''];
-  L.push('*Com horas a mais:*'); rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b)));
-  L.push('', '*Devendo horas (-10h ou mais):*'); rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b)));
+  L.push('*Com horas a mais:*'); rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
+  L.push('', '*Devendo horas (-10h ou mais):*'); rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
   return L.join('\n');
 }
 $('abas').onclick = (e) => { const b = e.target.closest('button[data-aba]'); if (!b) return; aba = b.dataset.aba; fecharFolha(); render(); window.scrollTo({ top: 0 }); };
@@ -812,7 +916,7 @@ function abrirMilitar(pid) {
   const ops = (d) => { const cur = code(p, d); const l = todosCodigos(); if (p.g === 'ASP') l.push('X'); if (!l.includes(cur)) l.push(cur); return l.map((c) => '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); };
   const teams = [...new Set(P.flatMap((x) => (x.eq || []).map((e) => e.txt)))].sort();
   const avRecente = ultimoAviso && Date.now() - ultimoAviso.em < 20000 && ultimoAviso.pid === pid;
-  let html = '<div id="dmAv"' + (avRecente ? '>' + htmlAviso(ultimoAviso, true) : ' hidden>') + '</div><h2>' + esc(nome(p)) + '</h2><p class="hint">' + s + ' serviços · ' + fmtH(h) + ' no mês' + (h > prm().H ? ' – <b style="color:var(--bad)">acima de ' + prm().H + 'h</b>' : '') + '</p>';
+  let html = '<div id="dmAv"' + (avRecente ? '>' + htmlAviso(ultimoAviso, true) : ' hidden>') + '</div><h2>' + esc(nome(p)) + '</h2><p class="hint">' + s + ' serviços · ' + fmtH(h) + ' no mês' + (h > prm().H ? ' – <b style="color:var(--bad)">acima de ' + prm().H + 'h</b>' : '') + (dicaFim(p) ? '<br><b>Banco de horas:</b> ' + esc(dicaFim(p)) : '') + '</p>';
   html += '<div class="mrow">' + Array.from({ length: ND }, (_, i) => '<label>' + (i + 1) + ' ' + dsem(i + 1) + '<select data-d="' + (i + 1) + '" class="' + (mudou(p, i + 1) ? 'chg' : '') + '">' + ops(i + 1) + '</select></label>').join('') + '</div>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Vários dias de uma vez</h3><div class="two"><label>Do dia<input id="mvA" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Até o dia<input id="mvB" type="number" min="1" max="' + ND + '" value="' + ND + '"></label></div><label>Código<select id="mvC">' + [...todosCodigos(), ...(p.g === 'ASP' ? ['X'] : [])].map((c) => '<option value="' + esc(c) + '">' + esc(c) + ' – ' + esc(descCode(c)) + '</option>').join('') + '</select></label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="mvF" type="checkbox" style="width:22px;height:22px"> Só nos dias de serviço (mantém as folgas)</label><button class="btn" id="mvOk">Aplicar nos dias</button><p class="hint">Ex.: férias do dia 20 ao 31 (FE), ou licença só nos dias em que ele estava escalado.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Grupo (base)</h3><label>Onde ele fica normalmente<select id="meG">' + GRUPOS.map((g) => '<option' + (g === grupoDe(p) ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label><p class="hint">Ao faltar gente numa função, a sugestão procura primeiro no grupo dela, depois nos folguistas (coringa) e só então nos outros.</p>';
