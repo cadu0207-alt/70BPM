@@ -1274,7 +1274,7 @@ function expRender() {
   const lan = estadoNoLancamento();
   const desde = lan ? difLista(lan.st) : null, todas = difLista({});
   const codigosExp = M.config.funcoes.filter((f) => f.exporta).map((f) => f.c + ' sai como ' + f.exporta);
-  $('exB').innerHTML =
+  $('exB').innerHTML = '<div class="rec" style="margin-bottom:10px"><b>Lançar na planilha sem digitar:</b> abra a planilha "Escalas Mensais 154ª Cia" no computador, vá na aba do mês e use o menu <b>Escala 70º BPM → Atualizar esta aba pelo sistema</b>. Ela mostra as diferenças, pergunta a partir de qual dia e só escreve o que mudou; o lançamento fica registrado aqui.</div>' +
     '<p class="hint">' + (lan ? 'Último lançamento na planilha: ' + new Date(lan.em.feito_em).toLocaleString('pt-BR') + ' por ' + esc(lan.em.feito_por_nome) + '. Desde então: <b>' + desde.length + '</b> alteração(ões).' : 'Ainda não foi marcado nenhum lançamento.') + ' Total de diferenças para a escala original: ' + todas.length + '.</p>' +
     (codigosExp.length ? '<p class="hint">Códigos convertidos para a planilha: ' + esc(codigosExp.join('; ')) + '.</p>' : '') +
     '<div class="opts">' + (lan ? '<button class="btn pri" data-x="desde">Copiar alterações desde o lançamento</button>' : '') + '<button class="btn" data-x="todas">Copiar todas as alterações</button><button class="btn" data-x="zap">Copiar escala do dia ' + day + ' (WhatsApp)</button><button class="btn" data-x="csv">Baixar escala (.csv)</button><button class="btn" data-x="ccsv">Copiar escala (CSV)</button><button class="btn" data-x="lanc">Marcar como lançado agora</button></div>';
