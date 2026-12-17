@@ -171,6 +171,14 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
 .tabs button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:38px;padding:0 12px}
 .tabs button.on{background:var(--navy);color:#fff}
 .load{padding:40px;text-align:center;color:var(--mute)}
+.abas{margin:2px 0 6px}.abas button{background:#ffffffcc;border:0;color:var(--navy);font-weight:600}.abas button.on{background:var(--navy);color:#fff}
+.bhCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.bhCards div{border-radius:12px;padding:10px 12px;color:#fff;font-size:13px}.bhCards b{display:block;font-size:26px}
+.bh h3{font-size:17px;margin:16px 0 6px;padding-left:8px;border-left:5px solid var(--ok)}
+.bh table{width:100%}.bh td,.bh th{text-align:left;white-space:normal}.bh td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.bh td.pos{color:var(--ok)}.bh td.neg{color:var(--bad)}.bh tr{cursor:pointer}
+.bh .rec{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:14px;margin-top:14px}
+@media print{header .days,header .figs,header .sync,.abas,.bar,#sheet,#toast,.who,#mesSel{display:none!important}header{background:#fff}main,#abaMes{display:none!important}#abaBanco{display:block!important;padding:0}body{font-size:12px}}
 </style>
 </head>
 <body>
@@ -185,11 +193,12 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
     <span class="who" id="who"></span>
   </div>
   <div class="sync" id="sync"></div>
+  <div class="tabs abas" id="abas"><button data-aba="escala" class="on">Escala</button><button data-aba="banco">Banco de horas</button></div>
   <div class="days" id="days" aria-label="Dias do mês"></div>
   <div class="figs" id="figs"></div>
 </div></header>
 
-<main>
+<main id="abaEscala">
   <div class="bar">
     <button class="btn pri" id="bUndo">Desfazer</button>
     <button class="btn" id="bFill">Preencher lacunas</button>
@@ -214,12 +223,19 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
   </div>
 </main>
 
-<section class="month">
+<section class="month" id="abaMes">
   <h2>O mês inteiro</h2>
   <div class="tabs" id="destaque"><button data-m="lanc">Destacar: mudou desde o último lançamento</button><button data-m="orig">Destacar: diferente da escala original</button></div>
   <p>Toque no nome para ver e mudar o mês do militar; toque num código para trocá-lo.</p>
   <div class="scroll"><table id="mt"></table></div>
   <div class="log"><b>Últimas alterações</b><ul id="log"></ul></div>
+</section>
+<section class="month" id="abaBanco" hidden>
+  <h2 id="bhT">Banco de horas</h2>
+  <p>Ligado à escala: muda na hora a cada alteração. Banco = horas do mês (projeção até o último dia, com a escala lançada) − previsto + saldo do mês anterior. Horas: duração do serviço + 10 min por hora entre 23h e 05h; afastamentos contam 5h20 por dia.</p>
+  <div class="bar"><button class="btn" id="bhPrint">Imprimir / PDF</button><button class="btn" id="bhCopy">Copiar resumo (WhatsApp)</button><label style="display:flex;gap:6px;align-items:center;font-size:14px">Calcular até o dia <input id="bhAte" type="number" min="1" max="31" style="width:64px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 8px"></label></div>
+  <div class="bhCards" id="bhCards"></div>
+  <div id="bhB"></div>
 </section>
 </div>
 
@@ -341,6 +357,11 @@ const code = (p, d) => CEL[p.id + '_' + d] ?? base(p, d);
 let REF = null; // estado no último lançamento (quando o destaque é "desde o lançamento")
 const mudou = (p, d) => REF ? (REF[p.id + '_' + d] ?? base(p, d)) !== code(p, d) : (p.id + '_' + d) in CEL;
 const isAus = (c) => AUS[c] !== undefined;
+// ---------- banco de horas (minutos) ----------
+const fmtBH = (m) => { const a = Math.abs(Math.round(m)); return (m > 0 ? '+' : m < 0 ? '-' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); };
+const previstoMin = (p) => (p.previsto != null ? p.previsto : prm().H * 60);
+const horasAte = (p, ate) => { let h = 0; for (let d = 1; d <= Math.min(ate, ND); d++) h += horas(p, code(p, d), d); return h; };
+const bancoMin = (p, ate) => Math.round(horasAte(p, ate || ND) * 60) - (ate && ate < ND ? Math.round(previstoMin(p) * ate / ND) : previstoMin(p)) + (p.saldoAnt || 0);
 const isOff = (c) => FOLGA.includes(c ?? '');
 const isFora = (c) => c === '-'; // ainda não se apresentou ou já saiu do pelotão
 const isOp = (c) => !!(FN[c] && FN[c].op && !FN[c].oculta);
@@ -615,10 +636,67 @@ function render() {
   const pmx = proxMes(), idProx = M.id.replace(/\d{4}-\d{2}$/, pmx.ano + '-' + String(pmx.mes).padStart(2, '0'));
   $('bNovo').textContent = MESES.some((m) => m.id === idProx) ? 'Abrir ' + pmx.nome + ' (já criado)' : 'Criar escala de ' + pmx.nome;
   $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
+  $('abas').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.aba === aba));
+  $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('days').hidden = $('figs').hidden = aba !== 'escala';
+  if (aba === 'banco') renderBanco();
   mostraSync();
   if (sel !== null) abrirFolha(sel, true);
   else if (raiaAberta) abrirRaia(raiaAberta);
 }
+
+// ---------- aba banco de horas ----------
+let aba = 'escala', bhAte = null;
+function foraRanking(p) {
+  const cs = Array.from({ length: ND }, (_, i) => code(p, i + 1));
+  if (p.g === 'PCS' || p.g === 'ASP') return 'expediente/aspirante';
+  if (cs.some(isFora)) return cs.every(isFora) ? 'fora do pelotão' : (p.incluido ? 'recém-chegado' : 'saiu do pelotão');
+  if (cs.includes('FE')) return 'férias no mês';
+  return '';
+}
+function folgaMin(p) { const e = equipeReal(p); const t = e.f && tt(e.f, ND); return t ? Math.round(hrs(t[0], t[1]) * 60) : 600; }
+function renderBanco() {
+  const ate = Math.min(ND, bhAte || ND);
+  $('bhT').textContent = 'Banco de horas – ' + M.titulo + (ate < ND ? ' (até o dia ' + ate + ')' : ' (projeção até o dia ' + ND + ')');
+  if (document.activeElement !== $('bhAte')) $('bhAte').value = ate;
+  const lin = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate), h: horasAte(p, ate), fora: foraRanking(p), g: grupoDe(p) }));
+  const rk = lin.filter((x) => !x.fora), mais = rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b), dia = rk.filter((x) => x.b <= 60 && x.b > -600).sort((a, b) => b.b - a.b), deve = rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b), fora = lin.filter((x) => x.fora);
+  $('bhCards').innerHTML = '<div style="background:#2e7d55"><b>' + mais.length + '</b>com horas a mais</div><div style="background:#b7791f"><b>' + dia.length + '</b>em dia (+1h a -9:59)</div><div style="background:#c62828"><b>' + deve.length + '</b>devendo (-10h ou mais)</div>';
+  const cls = (m) => (m > 0 ? 'pos' : m < 0 ? 'neg' : '');
+  const linha = (x, i, extra) => '<tr data-p="' + x.p.id + '"><td>' + (i + 1) + '</td><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(x.g) + '</small></td><td class="n">' + fmtH(x.h) + '</td><td class="n" data-saldo="' + x.p.id + '" title="Toque para alterar o saldo do mês anterior" style="text-decoration:underline dotted">' + fmtBH(x.p.saldoAnt || 0) + '</td><td class="n ' + cls(x.b) + '">' + fmtBH(x.b) + '</td>' + (extra ? '<td>' + extra(x) + '</td>' : '') + '</tr>';
+  const cab = (extra) => '<tr><th>#</th><th>Militar</th><th style="text-align:right">Horas</th><th style="text-align:right">Saldo ant.</th><th style="text-align:right">Banco</th>' + (extra ? '<th>' + extra + '</th>' : '') + '</tr>';
+  const folgas = (x) => { const n = Math.floor(x.b / folgaMin(x.p)); return n >= 1 ? n + ' folga(s)' : '—'; };
+  let h = '<div class="bh">';
+  h += '<h3>1. Com horas a mais – prioridade para folga</h3><div class="scroll" style="max-height:none"><table>' + cab('Folgas possíveis') + (mais.map((x, i) => linha(x, i, folgas)).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
+  h += '<h3 style="border-color:#b7791f">2. Em dia (entre +1h e -9:59) – escala normal</h3><div class="scroll" style="max-height:none"><table>' + cab() + (dia.map((x, i) => linha(x, i)).join('') || '<tr><td colspan="5">Ninguém.</td></tr>') + '</table></div>';
+  h += '<h3 style="border-color:#c62828">3. Devendo horas (-10h ou mais) – sem folga extra; empregar mais se possível</h3><div class="scroll" style="max-height:none"><table>' + cab('Serviços a cobrir') + (deve.map((x, i) => linha(x, i, (y) => Math.ceil(-y.b / folgaMin(y.p)) + ' serviço(s)')).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
+  if (fora.length) h += '<h3 style="border-color:var(--line)">Fora do ranking</h3><div class="scroll" style="max-height:none"><table>' + cab('Motivo') + fora.map((x, i) => linha(x, i, (y) => esc(y.fora))).join('') + '</table></div>';
+  const nm = (l) => l.map((x) => nome(x.p)).join(', ');
+  h += '<div class="rec"><b>Recomendação:</b> ' + (mais.length ? 'folgas para ' + nm(mais.filter((x) => x.b >= folgaMin(x.p))) + '. ' : '') + (deve.length ? 'As vagas abertas podem ser cobertas por quem deve horas: ' + nm(deve) + '. ' : '') + 'Ao tocar numa função para escalar alguém, dentro do mesmo grupo aparece primeiro quem deve mais horas.<br><b>Referência:</b> 1 folga de RP/MP ≈ 10h · RP2 ≈ 10h10 · MP noite/TM ≈ 10h40.</div></div>';
+  $('bhB').innerHTML = h;
+}
+function textoBanco() {
+  const ate = Math.min(ND, bhAte || ND);
+  const rk = P.filter((p) => !foraRanking(p) && !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate) }));
+  const L = ['*Banco de horas – ' + M.titulo + '*', ate < ND ? '_até o dia ' + ate + '_' : '_projeção até o dia ' + ND + ' com a escala lançada_', ''];
+  L.push('*Com horas a mais:*'); rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b)));
+  L.push('', '*Devendo horas (-10h ou mais):*'); rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b)));
+  return L.join('\n');
+}
+$('abas').onclick = (e) => { const b = e.target.closest('button[data-aba]'); if (!b) return; aba = b.dataset.aba; fecharFolha(); render(); window.scrollTo({ top: 0 }); };
+$('bhB').onclick = (e) => {
+  const sd = e.target.closest('td[data-saldo]');
+  if (sd) {
+    const p = P.find((x) => x.id === +sd.dataset.saldo);
+    $('dfT').textContent = 'Saldo do mês anterior – ' + nome(p);
+    $('dfS').innerHTML = 'Horas no formato +h:mm ou -h:mm (ex.: -26:00).<input id="sdV" value="' + fmtBH(p.saldoAnt || 0) + '" style="display:block;width:100%;min-height:44px;margin-top:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px">';
+    confOk = () => { const m = /^\s*([+-]?)(\d{1,3})(?::(\d{1,2}))?\s*$/.exec($('sdV').value); if (!m) { toastErro('Formato inválido. Use, por exemplo, -26:00'); return; } const v = (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)); const cfg = structuredClone(M.config); cfg.militares.find((y) => y.id === p.id).saldoAnt = v; gravar({ cfg, desc: nome(p) + ': saldo do mês anterior ' + fmtBH(v) }); };
+    $('dConf').showModal(); return;
+  }
+  const tr = e.target.closest('tr[data-p]'); if (tr) abrirMilitar(+tr.dataset.p);
+};
+$('bhAte').onchange = () => { const v = +$('bhAte').value; bhAte = v >= 1 ? Math.min(v, ND) : null; renderBanco(); };
+$('bhPrint').onclick = () => window.print();
+$('bhCopy').onclick = () => copiar(textoBanco(), 'Banco de horas');
 
 // ---------- folha de destino ----------
 function abrirFolha(pid, soAtualiza) {
@@ -650,8 +728,8 @@ function abrirRaia(k) {
   $('shT').textContent = l.n + ' · dia ' + day + ' (' + dsem(day) + ')';
   $('shS').textContent = (l.need ? n + ' de ' + l.need + (n < l.need ? ' – falta ' + (l.need - n) : '') + '. ' : n + ' escalado(s). ') + 'Toque em quem vai para ' + k + ':';
   const cand = P.filter((p) => p.g !== 'PCS' && isOff(code(p, day)) && (p.g !== 'ASP' || FN[k].asp)).map((p) => ({ p, r: podeSer(p, day, k), h: stats(p)[1] }));
-  cand.sort((a, b) => (a.r !== true) - (b.r !== true) || ordemGrupo(a.p, day, k) - ordemGrupo(b.p, day, k) || a.h - b.h);
-  $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : ROTULO_ORDEM[ordemGrupo(p, day, k)] + ' · ' + grupoDe(p) + ' · ' + fmtH(h)) + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
+  cand.sort((a, b) => (a.r !== true) - (b.r !== true) || ordemGrupo(a.p, day, k) - ordemGrupo(b.p, day, k) || bancoMin(a.p) - bancoMin(b.p)); // no mesmo grupo, quem deve mais horas primeiro
+  $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : ROTULO_ORDEM[ordemGrupo(p, day, k)] + ' · ' + grupoDe(p) + ' · banco ' + fmtBH(bancoMin(p))) + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
   $('sheet').hidden = false;
 }
 function abrirRaiaOutros(k) {
@@ -856,7 +934,7 @@ $('flOk').onclick = () => {
       const temCmt = naRaia(l.c, d).some((p) => ehCmt(p, d, l.c) || GRAD.test(p.pg));
       const daEquipe = (p) => { const t = team(p, d); return t && t[0] === l.c ? 0 : 1; };
       const precisaCmt = (p) => (f.cmt && !temCmt && !(GRAD.test(p.pg) || ehCmt(p, d, l.c))) ? 1 : 0;
-      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || precisaCmt(a) - precisaCmt(b) || prefFill(a) - prefFill(b) || stats(a)[1] - stats(b)[1]);
+      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || precisaCmt(a) - precisaCmt(b) || prefFill(a) - prefFill(b) || bancoMin(a) - bancoMin(b));
       if (!cand.length) { fail.push('Dia ' + d + ': ' + l.n + ' continua com ' + n + ' de ' + l.need); break; }
       const p = cand[0]; CEL[p.id + '_' + d] = l.c; plano.push({ p, d, c: l.c, obs: ROTULO_ORDEM[ordemGrupo(p, d, l.c)] + (precisaCmt(p) ? ' · sem comandante' : '') }); n++;
     }
@@ -1094,6 +1172,7 @@ function gerarMesSeguinte(opts) {
     }
     base = base.map((c) => (permitido(c) ? c : 'F'));
     (opts.ferias || []).filter((x) => x.m === p.id).forEach((x) => { for (let d = Math.max(1, x.de); d <= Math.min(N, x.ate); d++) base[d - 1] = x.c; });
+    novo.saldoAnt = bancoMin(p); if (p.previsto != null) novo.previsto = p.previsto;
     novo.base = base; militares.push(novo);
   });
   const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
