@@ -56,7 +56,8 @@ header .in{max-width:1280px;margin:0 auto}
 
 main{max-width:1280px;margin:0 auto;padding:12px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-@media(max-width:560px){.bar .btn{font-size:14px;padding:0 10px;min-height:42px}.top h1{font-size:20px}}
+#bAcoes{display:none}
+@media(max-width:560px){.bar .btn{font-size:14px;padding:0 10px;min-height:42px}.top h1{font-size:20px}#bAcoes{display:inline-flex}.bar .sec{display:none}.bar.aberto .sec{display:inline-flex}.bar .srch{flex:1 1 140px}}
 .ver{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:12px;background:var(--card)}
 .ver summary{cursor:pointer;font-weight:700;font-size:17px;min-height:32px;display:flex;align-items:center}
 .ver summary b{color:var(--bad);margin:0 3px}
@@ -69,6 +70,7 @@ main{max-width:1280px;margin:0 auto;padding:12px}
 
 .board{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:14px}
 @media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.board{display:flex;flex-direction:column}.board>.pool{order:2}.abas{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px}.abas button{white-space:nowrap;font-size:14px;padding:6px 12px;min-height:36px}.ver summary{font-size:15px}}
 @media(max-width:560px){header{padding:8px 10px 6px}.top h1{display:none}.top select{flex:1 1 auto}.sync{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 6px}.days button{min-width:44px;min-height:44px}.days button b{font-size:16px}.figs{font-size:13px;gap:2px 12px}.figs b{font-size:16px}.srch{width:100%}}
 .pool,.lanes{display:grid;gap:10px;align-content:start}
 .lanes{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
@@ -200,14 +202,15 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
 </div></header>
 
 <main id="abaEscala">
-  <div class="bar">
-    <button class="btn pri" id="bUndo">Desfazer</button>
+  <div class="bar" id="barra">
     <button class="btn" id="bFill">Preencher lacunas</button>
-    <button class="btn" id="bSvc">Serviços e horários</button>
-    <button class="btn" id="bExp">Exportar / lançar</button>
-    <button class="btn" id="bMil">Militares</button>
-    <button class="btn" id="bNovo">Criar escala do próximo mês</button>
-    <button class="btn" id="bMais">Mais…</button>
+    <button class="btn" id="bAcoes" aria-expanded="false">Mais ações ▾</button>
+    <button class="btn sec" id="bSvc">Serviços e horários</button>
+    <button class="btn sec" id="bExp">Exportar / lançar</button>
+    <button class="btn sec" id="bMil">Militares</button>
+    <button class="btn sec" id="bNovo">Criar escala do próximo mês</button>
+    <button class="btn sec" id="bMais">Mais…</button>
+    <button class="btn sec" id="bUndo">↶ Desfazer minha última</button>
     <input class="srch" id="busca" list="buscaL" placeholder="Buscar militar…" aria-label="Buscar militar"><datalist id="buscaL"></datalist>
   </div>
   <details class="ver" id="ver"><summary><span id="vsum">Verificações</span></summary>
@@ -241,7 +244,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
 </section>
 <section class="month" id="abaHist" hidden>
   <h2 id="hiT">Histórico e análise</h2>
-  <div class="tabs" id="hiSub"><button data-v="dia" class="on">Dia a dia</button><button data-v="mil">Por militar</button><button data-v="ana">Análise do mês</button></div>
+  <div class="tabs" id="hiSub"><button data-v="dia" class="on">Dia a dia</button><button data-v="mil">Por militar</button><button data-v="ana">Análise do mês</button><button data-v="rel">Relatório ao Cmt Cia</button></div>
   <div class="bar" id="hiBar"></div>
   <div id="hiB" class="bh"></div>
 </section>
@@ -795,8 +798,40 @@ function renderHist() {
     h += '<p class="muted">Noturno = serviço que começa às 18h ou depois, ou que passa pelo período das 23h às 05h. Fds = sábado ou domingo. Seq. = maior sequência de dias seguidos de serviço. Em vermelho: 30% acima da média de quem faz o mesmo serviço (e ao menos 2 a mais) – a comparação é entre colegas do mesmo serviço porque quem é da RP2 ou MP noite naturalmente tem mais noturnos – ou 5+ serviços seguidos (4+ se passarem de 40h).</p>';
     window.__hiTxt = ['*Análise da escala – ' + M.titulo + '*', lg.length + ' alterações no mês · ' + Object.keys(pend).length + ' dias com pendência · ' + deve + ' devendo horas · ' + sobra + ' com sobra', '', '*Pontos de atenção:*', ...(pontos.length ? pontos : ['nenhum desequilíbrio relevante'])].join('\n');
   }
+  if (hiV === 'rel') { const r = relatorioCmt(); bar = '<button class="btn pri" id="hiPrint">Imprimir / PDF</button><button class="btn" id="hiCopy">Copiar resumo (WhatsApp)</button>'; h = r.html; window.__hiTxt = r.txt; }
   if (hiV === 'mil') { const p = pid2(hiMil), r = resumoMil(p); window.__hiTxt = ['*' + nome(p) + ' – ' + M.titulo + '*', r.s + ' serviços · ' + fmtH(r.h) + ' · ' + r.noite + ' noturnos · ' + r.fds + ' em fim de semana', dicaFim(p) ? 'Banco de horas – ' + dicaFim(p) : ''].join('\n'); }
   $('hiBar').innerHTML = bar; $('hiB').innerHTML = h;
+}
+function relatorioCmt() {
+  const ativos = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora));
+  const op = ativos.filter((p) => p.g !== 'PCS' && p.g !== 'ASP');
+  // cobertura por serviço: dias com efetivo mínimo / dias em que o serviço rodou ou devia rodar
+  const cob = {}, semGrad = {};
+  for (let d = 1; d <= ND; d++) lanesFor(d).forEach((l) => { if (!l.need) return; const f = FN[l.c], g = naRaia(l.c, d);
+    const o = (cob[l.c] = cob[l.c] || { n: l.n, dias: 0, ok: 0, falta: [] }); o.dias++; if (g.length >= l.need) o.ok++; else o.falta.push(d);
+    if (f && f.cmt && g.length && !g.some(ehGrad)) (semGrad[l.c] = semGrad[l.c] || []).push(d); });
+  const bm = op.filter((p) => !foraRanking(p)).map((p) => ({ p, b: bancoMin(p) }));
+  const deve = bm.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b), sobra = bm.filter((x) => x.b > 60).sort((a, b) => b.b - a.b);
+  const aus = {}; ativos.forEach((p) => { for (let d = 1; d <= ND; d++) { const c = code(p, d); if (isAus(c)) { const k = c === 'SAUDE' ? 'AFAST' : c; aus[k] = (aus[k] || 0) + 1; } } });
+  const lg = logCel(), porQuem = {}; lg.forEach((l) => { porQuem[l.feito_por_nome || '?'] = (porQuem[l.feito_por_nome || '?'] || 0) + 1; });
+  const lanc = LOG.find((l) => l.tipo === 'lancado' && !l.desfeito);
+  const graves = AL.filter((a) => a.v === 'alto'), carga = AL.filter((a) => a.v === 'carga');
+  const pct = (o) => Math.round((100 * o.ok) / (o.dias || 1));
+  const dias = (l) => l.length > 8 ? l.slice(0, 8).join(', ') + '… (' + l.length + ')' : l.join(', ');
+  const fdt = (x) => new Date(x).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let h = '<div class="bh rel"><h3>Relatório da escala – ' + esc(M.titulo) + '</h3><p class="muted">Gerado em ' + esc(fdt(Date.now())) + ' por ' + esc((S.perfil && S.perfil.nome) || '') + '. Situação: ' + (M.config.fechado ? 'mês fechado em ' + esc(fdt(M.config.fechado.em)) : 'mês aberto') + (lanc ? ' · último lançamento na planilha em ' + esc(fdt(lanc.feito_em)) : ' · ainda não lançado na planilha') + '.</p>';
+  h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + ativos.length + '</b>militares no mês (' + op.length + ' operacionais)</div><div style="background:' + (graves.length ? '#c62828' : '#2e7d55') + '"><b>' + graves.length + '</b>pendências graves</div><div style="background:#b7791f"><b>' + deve.length + ' / ' + sobra.length + '</b>devendo / com sobra de horas</div></div>';
+  h += '<h3>1. Cobertura dos serviços</h3><table><tr><th>Serviço</th><th style="text-align:right">Dias completos</th><th>Dias abaixo do mínimo</th></tr>' + Object.entries(cob).map(([c, o]) => '<tr><td><b>' + esc(c) + '</b> <small class="muted">' + esc(o.n) + '</small></td><td class="n' + (pct(o) < 90 ? ' neg' : '') + '">' + o.ok + '/' + o.dias + ' (' + pct(o) + '%)</td><td>' + (dias(o.falta) || '—') + '</td></tr>').join('') + '</table>';
+  h += '<h3>2. Comando das guarnições</h3>' + (Object.keys(semGrad).length ? '<ul>' + Object.entries(semGrad).map(([c, l]) => '<li><b>' + esc(FN[c].n) + '</b> sem graduado nos dias ' + dias(l) + '</li>').join('') + '</ul>' : '<p>Todas as guarnições com comandante graduado.</p>');
+  h += '<h3>3. Banco de horas (projeção até o dia ' + ND + ')</h3><p><b>Devendo 10h ou mais:</b> ' + (deve.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p><p><b>Com horas a mais:</b> ' + (sobra.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p>' + (carga.length ? '<p><b>Acima do limite de horas:</b> ' + carga.length + ' militar(es).</p>' : '');
+  h += '<h3>4. Afastamentos (dias no mês)</h3><p>' + (Object.entries(aus).map(([c, n]) => n + ' ' + esc(AUS_NOME[c] || 'afastamento')).join(' · ') || 'Nenhum.') + '</p>';
+  h += '<h3>5. Alterações na escala</h3><p>' + lg.length + ' alterações registradas' + (lg.length ? ': ' + Object.entries(porQuem).map(([q, n]) => esc(q) + ' (' + n + ')').join(', ') : '') + '. Cada alteração fica no histórico com autor, data e hora.</p>';
+  h += '<h3>6. Pendências graves</h3>' + (graves.length ? '<ul>' + graves.slice(0, 20).map((a) => '<li>' + esc(a.t) + '</li>').join('') + (graves.length > 20 ? '<li>… e mais ' + (graves.length - 20) + '</li>' : '') + '</ul>' : '<p>Nenhuma.</p>');
+  h += '<p style="margin-top:36px">______________________________________<br>Responsável pela escala</p></div>';
+  const txt = ['*Relatório da escala – ' + M.titulo + '*', ativos.length + ' militares · ' + graves.length + ' pendências graves · ' + deve.length + ' devendo horas · ' + sobra.length + ' com sobra',
+    ...Object.entries(cob).filter(([, o]) => o.falta.length).map(([c, o]) => c + ': ' + o.ok + '/' + o.dias + ' dias completos'),
+    ...Object.entries(semGrad).map(([c, l]) => FN[c].n + ' sem graduado: dias ' + dias(l)), lg.length + ' alterações no mês'].join('\n');
+  return { html: h, txt };
 }
 $('hiSub').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; hiV = b.dataset.v; renderHist(); };
 $('hiBar').onchange = (e) => { if (e.target.id === 'hiD') hiDia = +e.target.value; if (e.target.id === 'hiM') hiMil = +e.target.value; renderHist(); };
@@ -1061,7 +1096,17 @@ async function desfazer(lote) {
     toastInfo('Desfeito: ' + (r.descricao || '') + (r.preservadas ? ' – ' + r.preservadas + ' dia(s) não voltaram porque foram alterados depois por outra pessoa' : ''));
   } catch (e) { toastErro('Não foi possível desfazer: ' + (e.message || e)); }
 }
-$('bUndo').onclick = () => desfazer();
+$('bUndo').onclick = () => {
+  const l = LOG.find((x) => meu(x) && !x.desfeito && x.tipo !== 'lancado');
+  if (!l) { toastInfo('Nada seu para desfazer'); return; }
+  confirmar('Desfazer sua última alteração?', l.descricao || '', () => desfazer());
+};
+$('bAcoes').onclick = () => { const b = $('barra'); b.classList.toggle('aberto'); $('bAcoes').setAttribute('aria-expanded', b.classList.contains('aberto')); $('bAcoes').textContent = b.classList.contains('aberto') ? 'Menos ações ▴' : 'Mais ações ▾'; };
+// toque durante a rolagem não vale como escolha (evita escalar alguém sem querer)
+{ let y0 = 0, x0 = 0, mexeu = 0;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; y0 = t.clientY; x0 = t.clientX; }, { passive: true, capture: true });
+  document.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (Math.abs(t.clientY - y0) > 10 || Math.abs(t.clientX - x0) > 10) mexeu = Date.now(); }, { passive: true, capture: true });
+  document.addEventListener('click', (e) => { if (Date.now() - mexeu < 350 && e.target.closest('#shC, #lanes, #pool, #mt')) { e.stopPropagation(); e.preventDefault(); } }, true); }
 $('log').onclick = (e) => { const b = e.target.closest('button[data-undo]'); if (!b) return; const l = LOG.find((x) => x.lote === b.dataset.undo); $('dfT').textContent = 'Desfazer esta alteração?'; $('dfS').innerHTML = '<p>' + esc((l && l.feito_por_nome) || '') + ' · ' + esc((l && l.descricao) || '') + '</p><p class="hint">Dias que outra pessoa mudou depois não são mexidos.</p>'; confOk = () => desfazer(b.dataset.undo); $('dConf').showModal(); };
 
 // ---------- preencher lacunas ----------
@@ -1464,7 +1509,7 @@ $('wzB').addEventListener('click', (e) => {
 // ---------- mais: restaurar, acessos, importar ----------
 function maisRender() {
   const adm = S.perfil && S.perfil.is_admin;
-  $('maB').innerHTML = '<div class="drow"><span><b>Restaurar a escala original</b><br><small class="muted">Volta todas as ' + Object.keys(CEL).length + ' células alteradas para a escala original. Dá para desfazer.</small></span><button class="btn" data-x="rst">Restaurar</button></div>' +
+  $('maB').innerHTML = (adm ? '<div class="drow"><span><b>Restaurar a escala original</b><br><small class="muted">Volta todas as ' + Object.keys(CEL).length + ' células alteradas para a escala original. Dá para desfazer.</small></span><button class="btn" data-x="rst">Restaurar</button></div>' : '<p class="hint">Restaurar a escala original, acessos e importação ficam com o administrador.</p>') +
     (adm ? '<div class="drow"><span><b>Acessos à escala</b><br><small class="muted">Quem pode ver e mexer nesta página.</small></span><button class="btn" data-x="acc">Abrir</button></div><div class="drow"><span><b>Importar mês</b><br><small class="muted">Arquivo .json de um mês (gerado pela P3).</small></span><label class="btn" style="display:inline-flex;align-items:center;margin:0">Escolher arquivo<input type="file" accept=".json,application/json" id="impF" hidden></label></div>' : '') +
     '<div id="maX2"></div>';
 }
