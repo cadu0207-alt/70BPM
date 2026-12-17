@@ -905,7 +905,11 @@ $('maB').addEventListener('change', async (e) => {
 // Entrada: login, cadastro, liberação, carga do mês
 // ====================================================================================================
 function gate(html) { $('app').hidden = true; $('sheet').hidden = true; $('gate').hidden = false; $('gate').innerHTML = '<h1>Escala – 70º BPM</h1>' + html; }
-async function iniciar() {
+// uma inicialização por vez: o supabase-js avisa SIGNED_IN logo ao abrir a página, enquanto a primeira ainda roda
+// (duas ao mesmo tempo deixavam a tela "Carregando a escala…" presa por cima do quadro – achado em 17/12)
+let iniciando = null;
+function iniciar() { if (!iniciando) iniciando = iniciar0().finally(() => { iniciando = null; }); return iniciando; }
+async function iniciar0() {
   try { S = await api.sessao(); } catch (e) { gate('<p class="err">Erro ao verificar o login: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
   if (!S.user) { gate('<p>Página restrita. Entre com a sua conta Google.</p><button class="btn pri" id="gIn">Entrar com Google</button><p class="hint">Em construção – acesso liberado pelo Chefe da P3.</p>'); $('gIn').onclick = () => api.login(); return; }
   if (!S.perfil) {
@@ -932,9 +936,14 @@ async function iniciarMeses(prefId) {
   await carregarMes(id);
 }
 $('mesSel').onchange = () => { day = 0; carregarMes($('mesSel').value); };
+let carregaN = 0;
 async function carregarMes(id, silencioso) {
-  if (!silencioso) { $('gate').hidden = false; $('gate').innerHTML = '<h1>Escala – 70º BPM</h1><p class="muted">Carregando a escala…</p>'; }
-  let r; try { r = await api.carregar(id); } catch (e) { gate('<p class="err">Erro ao carregar: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
+  const n = ++carregaN;
+  if (!silencioso && !M) { $('gate').hidden = false; $('gate').innerHTML = '<h1>Escala – 70º BPM</h1><p class="muted">Carregando a escala…</p>'; }
+  let r;
+  try { r = await Promise.race([api.carregar(id), new Promise((_, rej) => setTimeout(() => rej(new Error('o servidor demorou mais de 20 s para responder')), 20000))]); }
+  catch (e) { if (n !== carregaN) return; if (M && silencioso) { toastErro('Não consegui atualizar: ' + (e.message || e)); return; } gate('<p class="err">Erro ao carregar: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
+  if (n !== carregaN) return; // chegou uma carga mais nova
   M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log;
   montar();
   pref.mes = id; salvaPref();
@@ -948,7 +957,7 @@ async function carregarMes(id, silencioso) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && M && !pendentes) agendarRecarga(300); });
 // o supabase-js manda SIGNED_IN de novo quando a aba volta a ficar visível: só recomeça se a pessoa mudou de fato
-if (api.onAuth) api.onAuth((ev, session) => { const novo = session && session.user ? session.user.id : null; if ((S.user ? S.user.id : null) !== novo) iniciar(); });
+if (api.onAuth) api.onAuth(async (ev, session) => { if (iniciando) await iniciando; const novo = session && session.user ? session.user.id : null; if ((S.user ? S.user.id : null) !== novo) iniciar(); });
 
 window.__esc = { get M() { return M; }, get CEL() { return CEL; }, get AL() { return AL; }, get P() { return P; }, get day() { return day; }, set day(v) { day = v; render(); }, code, base, mover, render, alertas, podeSer, csvPlanilha, difLista, estadoNoLancamento, fila: () => fila };
 iniciar();
