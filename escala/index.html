@@ -196,6 +196,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
     <button class="btn" id="bSvc">Serviços e horários</button>
     <button class="btn" id="bExp">Exportar / lançar</button>
     <button class="btn" id="bMil">Militares</button>
+    <button class="btn" id="bNovo">Criar escala do próximo mês</button>
     <button class="btn" id="bMais">Mais…</button>
     <input class="srch" id="busca" list="buscaL" placeholder="Buscar militar…" aria-label="Buscar militar"><datalist id="buscaL"></datalist>
   </div>
@@ -239,6 +240,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
 <div class="opts"><button class="btn pri" id="flOk">Ver proposta</button><button class="btn" id="flX">Fechar</button></div></dialog>
 <dialog id="dExp"><h2>Exportar e lançar na planilha</h2><div id="exB"></div><div class="opts"><button class="btn" id="exX">Fechar</button></div></dialog>
 <dialog id="dMils"><h2>Militares do pelotão</h2><div id="miB"></div><p class="err" id="miE"></p><div class="opts"><button class="btn" id="miX">Fechar</button></div></dialog>
+<dialog id="dWz" style="max-width:720px"><div id="wzB"></div></dialog>
 <dialog id="dMais"><h2>Mais opções</h2><div id="maB"></div><div class="opts"><button class="btn" id="maX">Fechar</button></div></dialog>
 <dialog id="dTxt"><h2 id="dtT"></h2><p class="hint">Não deu para copiar direto: selecione o texto abaixo e copie.</p><textarea id="dtA" rows="10" readonly></textarea><div class="opts"><button class="btn" id="dtX">Fechar</button></div></dialog>
 
@@ -303,6 +305,7 @@ const noturno = (a, b) => { const [s, e] = span(a, b); let n = 0; for (let k = 0
 const dur = (a, b) => { const [s, e] = span(a, b); return (e - s) / 60; };
 const hrs = (a, b) => dur(a, b) + noturno(a, b) / 360; // +10 min por hora entre 23h e 05h
 const fmtH = (h) => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
+const NOME_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 // ====================================================================================================
@@ -609,6 +612,9 @@ function render() {
   $('mt').innerHTML = t;
   const ult = LOG.filter((l) => l.tipo !== 'lancado').slice(0, 30);
   $('log').innerHTML = ult.map((l) => '<li>' + esc(new Date(l.feito_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' · ' + esc(l.feito_por_nome || '') + ' · ' + esc(l.descricao || '') + (l.desfeito && !String(l.descricao || '').startsWith('Desfeito') ? ' <span class="muted">(desfeito)</span>' : '') + '</li>').filter((x, i, a) => a.indexOf(x) === i).join('') || '<li>Nenhuma alteração ainda.</li>';
+  const pmx = proxMes(), idProx = M.id.replace(/\d{4}-\d{2}$/, pmx.ano + '-' + String(pmx.mes).padStart(2, '0'));
+  $('bNovo').textContent = MESES.some((m) => m.id === idProx) ? 'Abrir ' + pmx.nome + ' (já criado)' : 'Criar escala de ' + pmx.nome;
+  $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
   mostraSync();
   if (sel !== null) abrirFolha(sel, true);
   else if (raiaAberta) abrirRaia(raiaAberta);
@@ -995,95 +1001,198 @@ function prever(seq, P, j) { // valor previsto para o dia j do mês novo (seq = 
   for (let i = seq.length - 1; i >= 0; i--) if ((seq.length + j - 1 - i) % P === 0 && seq[i] != null) return seq[i];
   return null;
 }
-function gerarMesSeguinte(remontar) {
+function gerarMesSeguinte(opts) {
+  opts = opts || {};
+  const remontar = opts.remontar !== false;
   const ano = M.mes === 12 ? M.ano + 1 : M.ano, mes = M.mes === 12 ? 1 : M.mes + 1, N = new Date(ano, mes, 0).getDate();
-  const NOMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const limpa = (c) => (isAus(c) || isFora(c) || c === 'FER' ? null : c);
-  const resumo = { equipe: [], adm: [], ciclo: [], folga: [], asp: [] };
+  const gDe = (p) => (opts.grupos && opts.grupos[p.id]) || grupoDe(p);
+  const resumo = { equipe: [], adm: [], ciclo: [], folga: [], asp: [], equipes: [], avisos: [] };
   const militares = [];
-  // padrões das equipes de viatura
+  // padrões das equipes de viatura deste mês
   const eqPadrao = {};
   P.forEach((p) => { const e = equipe(p, ND); if (!e.f) return; const k = e.f + '|' + e.e; if (eqPadrao[k]) return;
     const desde = Math.max(1, ...P.filter((x) => { const t = team(x, ND); return t && t[0] === e.f && t[1] === e.e; }).map((x) => equipe(x, ND).desde || 1));
     const seq = Array.from({ length: ND }, (_, i) => { const d = i + 1; if (d < desde) return null; return diaDaEquipe(e.f, e.e, d, -1) ? 1 : 0; });
     eqPadrao[k] = { f: e.f, seq, ciclo: melhorCiclo(seq) }; });
-  // Cada função de viatura tem uma equipe "âncora": a de ciclo mais regular; se nenhuma tem ciclo próprio (equipes formadas no
-  // meio do mês), usa o ciclo da equipe mais regular do pelotão, no compasso que melhor casa com os dias já trabalhados.
-  // A outra equipe da mesma função trabalha nos dias em que a âncora folga (Eq 1 e Eq 2 se alternam).
+  // Cada função de viatura tem uma equipe "âncora" (a de ciclo mais regular); se nenhuma tem ciclo próprio, usa o ciclo da equipe
+  // mais regular do pelotão, no compasso que melhor casa com os dias já trabalhados. A outra equipe trabalha quando a âncora folga.
   const ext = (seq, Pc) => (i) => { for (let k = i; k >= 0; k -= Pc) if (k < seq.length && seq[k] != null) return seq[k]; for (let k = i % Pc; k < seq.length; k += Pc) if (seq[k] != null) return seq[k]; return 0; };
-  const regulares = Object.values(eqPadrao).filter((t) => t.ciclo && t.ciclo.acerto >= 0.8);
-  const ref = regulares.sort((x, y) => y.ciclo.acerto - x.ciclo.acerto)[0];
-  if (ref) {
-    const Pc = ref.ciclo.P, fr = ext(ref.seq, Pc);
-    [...new Set(Object.values(eqPadrao).map((t) => t.f))].forEach((f) => {
-      const ts = Object.values(eqPadrao).filter((t) => t.f === f);
-      let anc = ts.filter((t) => t.ciclo && t.ciclo.acerto >= 0.8 && t.ciclo.P === Pc).sort((x, y) => y.ciclo.acerto - x.ciclo.acerto)[0];
-      if (anc) anc.fn = ext(anc.seq, Pc);
-      else {
-        anc = ts.slice().sort((x, y) => y.seq.filter((v) => v != null).length - x.seq.filter((v) => v != null).length)[0];
-        let best = null;
-        for (let sft = 0; sft < Pc; sft++) { let tot = 0, ok = 0; anc.seq.forEach((v, i) => { if (v == null) return; tot++; if (v === fr(i + sft)) ok++; }); if (tot >= 4 && (!best || ok / tot > best.r)) best = { sft, r: ok / tot }; }
-        if (!best || best.r < 0.7) return;
-        anc.fn = (i) => fr(i + best.sft); anc.ciclo = { P: Pc, acerto: best.r };
-      }
-      ts.forEach((t) => { if (t !== anc) { t.fn = (i) => 1 - anc.fn(i); t.ciclo = { P: Pc, acerto: anc.ciclo.acerto }; } });
+  const ref = Object.values(eqPadrao).filter((t) => t.ciclo && t.ciclo.acerto >= 0.8).sort((x, y) => y.ciclo.acerto - x.ciclo.acerto)[0];
+  const Pc = ref ? ref.ciclo.P : 14, fr = ref ? ext(ref.seq, Pc) : (i) => (Math.floor(i / 7) % 2 ? (i % 7) % 2 : 1 - ((i % 7) % 2));
+  [...new Set(Object.values(eqPadrao).map((t) => t.f))].forEach((f) => {
+    const ts = Object.values(eqPadrao).filter((t) => t.f === f);
+    let anc = ts.filter((t) => t.ciclo && t.ciclo.acerto >= 0.8 && t.ciclo.P === Pc).sort((x, y) => y.ciclo.acerto - x.ciclo.acerto)[0];
+    if (anc) anc.fn = ext(anc.seq, Pc);
+    else {
+      anc = ts.slice().sort((x, y) => y.seq.filter((v) => v != null).length - x.seq.filter((v) => v != null).length)[0];
+      let best = null;
+      for (let sft = 0; sft < Pc; sft++) { let tot = 0, ok = 0; anc.seq.forEach((v, i) => { if (v == null) return; tot++; if (v === fr(i + sft)) ok++; }); if (tot >= 4 && (!best || ok / tot > best.r)) best = { sft, r: ok / tot }; }
+      if (!best || best.r < 0.7) return;
+      anc.fn = (i) => fr(i + best.sft); anc.ciclo = { P: Pc, acerto: best.r };
+    }
+    ts.forEach((t) => { if (t !== anc) { t.fn = (i) => 1 - anc.fn(i); t.ciclo = { P: Pc, acerto: anc.ciclo.acerto }; } });
+  });
+  // equipes escolhidas para o mês novo (passo 1). Equipe nova sem histórico: alterna com a outra equipe da mesma função.
+  const slots = opts.slots ? opts.slots.slice() : Object.keys(eqPadrao).filter((k) => eqPadrao[k].fn);
+  const porF = {}; slots.forEach((k) => { const f = k.split('|')[0]; (porF[f] = porF[f] || []).push(k); });
+  Object.entries(porF).forEach(([f, ks]) => {
+    ks.sort();
+    const conhecida = ks.find((k) => eqPadrao[k] && eqPadrao[k].fn);
+    ks.forEach((k, i) => {
+      if (eqPadrao[k] && eqPadrao[k].fn) return;
+      const fnAnc = conhecida ? eqPadrao[conhecida].fn : null;
+      const fn = fnAnc && ks.length === 2 ? (x) => 1 - fnAnc(x) : (x) => fr(x + Math.round((i * Pc) / ks.length));
+      eqPadrao[k] = { f, fn, ciclo: { P: Pc, acerto: 1 } };
     });
-  }
-  // Remontar as equipes das viaturas a partir dos grupos: cada equipe recebe um sargento (comandante) e os soldados do grupo
-  // são redistribuídos, evitando a mesma equipe e o mesmo comandante do mês anterior.
-  const novaEquipe = {}; resumo.equipes = [];
+  });
+  // Monta as equipes a partir dos grupos: cada equipe com um sargento comandante; soldados trocam de equipe e de comandante.
+  const novaEquipe = {};
   if (remontar) {
     const ehSgt = (p) => GRAD.test(p.pg) && p.g !== 'ASP';
-    [...new Set(Object.values(eqPadrao).filter((t) => t.fn).map((t) => grupoFn(t.f)))].filter(Boolean).forEach((G) => {
-      const slots = Object.keys(eqPadrao).filter((k) => eqPadrao[k].fn && grupoFn(eqPadrao[k].f) === G).sort();
-      const membros = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS' && p.g !== 'ASP' && grupoDe(p) === G);
-      if (!slots.length || !membros.length) return;
+    [...new Set(slots.map((k) => grupoFn(k.split('|')[0])))].filter(Boolean).forEach((G) => {
+      const sl = slots.filter((k) => grupoFn(k.split('|')[0]) === G).sort();
+      const membros = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS' && p.g !== 'ASP' && gDe(p) === G);
+      if (!sl.length) return;
       const ant = (p) => { const e = equipeReal(p); return e.f ? e.f + '|' + e.e : ''; };
-      const comp = Object.fromEntries(slots.map((k) => [k, []]));
-      const cmtDe = {};
-      const sgts = membros.filter(ehSgt).sort((a, b) => slots.indexOf(ant(a)) - slots.indexOf(ant(b)));
-      sgts.forEach((p) => { const livre = slots.find((k) => k === ant(p) && !cmtDe[k]) || slots.find((k) => !cmtDe[k]); if (livre) { cmtDe[livre] = p; comp[livre].push(p); } });
-      const resto = [...sgts.filter((p) => !Object.values(cmtDe).includes(p)), ...membros.filter((p) => !ehSgt(p)).sort((a, b) => slots.indexOf(ant(a)) - slots.indexOf(ant(b)))];
+      const comp = Object.fromEntries(sl.map((k) => [k, []])), cmtDe = {};
+      const sgts = membros.filter(ehSgt).sort((a, b) => sl.indexOf(ant(a)) - sl.indexOf(ant(b)));
+      sgts.forEach((p) => { const livre = sl.find((k) => k === ant(p) && !cmtDe[k]) || sl.find((k) => !cmtDe[k]); if (livre) { cmtDe[livre] = p; comp[livre].push(p); } });
+      const resto = [...sgts.filter((p) => !Object.values(cmtDe).includes(p)), ...membros.filter((p) => !ehSgt(p)).sort((a, b) => sl.indexOf(ant(a)) - sl.indexOf(ant(b)))];
       const cmtAnterior = (p) => { const k = ant(p); return P.find((x) => x !== p && ant(x) === k && (equipeReal(x).cmt || ehSgt(x))); };
-      resto.forEach((p) => {
-        const ordem = slots.slice().sort((a, b) => comp[a].length - comp[b].length || (a === ant(p)) - (b === ant(p)) || (cmtDe[a] && cmtDe[a] === cmtAnterior(p)) - (cmtDe[b] && cmtDe[b] === cmtAnterior(p)));
-        comp[ordem[0]].push(p);
-      });
-      slots.forEach((k) => { const [f, e] = k.split('|'); comp[k].forEach((p) => { novaEquipe[p.id] = { desde: 1, txt: f + ' Eq ' + e, f, e, ...(cmtDe[k] === p ? { cmt: true } : {}) }; });
-        resumo.equipes.push(f + ' Eq ' + e + ': ' + (comp[k].map((p) => nome(p) + (cmtDe[k] === p ? ' (cmt)' : '')).join(', ') || '— ninguém —') + (!cmtDe[k] && FN[f] && FN[f].cmt ? ' ⚠ sem sargento' : '')); });
+      resto.forEach((p) => { const o = sl.slice().sort((a, b) => comp[a].length - comp[b].length || (a === ant(p)) - (b === ant(p)) || (cmtDe[a] && cmtDe[a] === cmtAnterior(p)) - (cmtDe[b] && cmtDe[b] === cmtAnterior(p))); comp[o[0]].push(p); });
+      sl.forEach((k) => { const [f, e] = k.split('|'); comp[k].forEach((p) => { novaEquipe[p.id] = { desde: 1, txt: f + ' Eq ' + e, f, e, ...(cmtDe[k] === p ? { cmt: true } : {}) }; });
+        const minimo = (FN[f] && FN[f].min) || 2;
+        resumo.equipes.push({ k, txt: f + ' Eq ' + e + ': ' + (comp[k].map((p) => nome(p) + (cmtDe[k] === p ? ' (cmt)' : '')).join(', ') || '— ninguém —'), alerta: (!cmtDe[k] && FN[f] && FN[f].cmt ? 'sem sargento' : '') + (comp[k].length < minimo ? (cmtDe[k] || !(FN[f] && FN[f].cmt) ? '' : '; ') + 'só ' + comp[k].length + ' de ' + minimo : '') }); });
     });
   }
+  // funções do mês novo (passo 1): as escolhidas + as das equipes escolhidas (ADMQ acompanha ADM; CPU/TM acompanham "Outros")
+  const escolhidas = new Set(opts.funcs || M.config.funcoes.filter((f) => !f.oculta).map((f) => f.c));
+  slots.forEach((k) => escolhidas.add(k.split('|')[0]));
+  M.config.funcoes.forEach((f) => { if (f.lane && escolhidas.has(f.lane)) escolhidas.add(f.c); });
+  const permitido = (c) => !c || c === 'F' || c === 'F/P' || c === 'X' || isAus(c) || escolhidas.has(c);
   P.forEach((p) => {
-    const ult = code(p, ND); if (isFora(ult)) return; // saiu do pelotão
-    const e = novaEquipe[p.id] || (AFAST_TXT.test(equipe(p, ND).txt) ? { ...equipeReal(p) } : equipe(p, ND)), g = grupoDe(p);
-    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (p.grupo) novo.grupo = p.grupo;
+    if (isFora(code(p, ND))) return; // saiu do pelotão
+    const atual = AFAST_TXT.test(equipe(p, ND).txt) ? { ...equipeReal(p) } : equipe(p, ND);
+    const e = novaEquipe[p.id] || (atual.f && !slots.includes(atual.f + '|' + atual.e) ? { desde: 1, txt: 'Sem equipe fixa' } : atual), g = gDe(p);
+    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (opts.grupos && opts.grupos[p.id]) novo.grupo = opts.grupos[p.id]; else if (p.grupo) novo.grupo = p.grupo;
     let base;
     if (p.g === 'ASP') { base = Array(N).fill('X'); resumo.asp.push(nome(p)); }
     else if (e.f && eqPadrao[e.f + '|' + e.e] && eqPadrao[e.f + '|' + e.e].fn) {
-      const t = eqPadrao[e.f + '|' + e.e]; base = Array.from({ length: N }, (_, j) => (t.fn(ND + j) ? t.f : 'F')); resumo.equipe.push(nome(p) + ' (' + e.f + ' Eq ' + e.e + ', ciclo de ' + t.ciclo.P + ' dias)');
+      const t = eqPadrao[e.f + '|' + e.e]; base = Array.from({ length: N }, (_, j) => (t.fn(ND + j) ? t.f : 'F')); resumo.equipe.push(nome(p) + ' (' + e.f + ' Eq ' + e.e + ')');
     } else if (g === 'Administração') {
       const porDia = Array.from({ length: 7 }, () => ({}));
       for (let d = 1; d <= ND; d++) { const c = limpa(code(p, d)); if (c) { const w = new Date(M.ano, M.mes - 1, d).getDay(); porDia[w][c] = (porDia[w][c] || 0) + 1; } }
       const moda = porDia.map((o) => Object.keys(o).sort((a, b) => o[b] - o[a])[0] || 'F');
       base = Array.from({ length: N }, (_, j) => moda[new Date(ano, mes - 1, j + 1).getDay()]); resumo.adm.push(nome(p));
     } else {
-      const desde = equipe(p, ND).desde || 1;
+      const desde = atual.desde || 1;
       const seq = Array.from({ length: ND }, (_, i) => (i + 1 < desde ? null : limpa(code(p, i + 1))));
       const c = melhorCiclo(seq);
-      if (c && c.acerto >= 0.85) { base = Array.from({ length: N }, (_, j) => prever(seq, c.P, j + 1) || 'F'); resumo.ciclo.push(nome(p) + ' (ciclo de ' + c.P + ' dias)'); }
+      if (c && c.acerto >= 0.85 && !(e.txt === 'Sem equipe fixa' && atual.f)) { base = Array.from({ length: N }, (_, j) => prever(seq, c.P, j + 1) || 'F'); resumo.ciclo.push(nome(p)); }
       else { base = Array(N).fill('F'); resumo.folga.push(nome(p)); }
     }
+    base = base.map((c) => (permitido(c) ? c : 'F'));
+    (opts.ferias || []).filter((x) => x.m === p.id).forEach((x) => { for (let d = Math.max(1, x.de); d <= Math.min(N, x.ate); d++) base[d - 1] = x.c; });
     novo.base = base; militares.push(novo);
   });
-  const funcoes = M.config.funcoes.filter((f) => !f.oculta).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
-  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOMES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [] }, celulas: [], resumo };
+  const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
+  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOME_MES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [] }, celulas: [], resumo, N };
 }
+
+// ====================================================================================================
+// Assistente "Criar escala do mês seguinte": 1) serviços/equipes  2) férias e licenças  3) grupos  4) revisar e criar
+// ====================================================================================================
+let WZ = null;
+function proxMes() { const ano = M.mes === 12 ? M.ano + 1 : M.ano, mes = M.mes === 12 ? 1 : M.mes + 1; return { ano, mes, N: new Date(ano, mes, 0).getDate(), nome: NOME_MES[mes - 1] }; }
+function itensServico() { // equipes de viatura em uso + funções sem equipe
+  const eqs = [...new Set(P.filter((p) => !isFora(code(p, ND))).map((p) => { const e = AFAST_TXT.test(equipe(p, ND).txt) ? equipeReal(p) : equipe(p, ND); return e.f ? e.f + '|' + e.e : null; }).filter(Boolean))].sort();
+  const comEq = new Set(eqs.map((k) => k.split('|')[0]));
+  const funcs = M.config.funcoes.filter((f) => !f.oculta && !f.lane && !comEq.has(f.c)).map((f) => f.c);
+  if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) funcs.push('OUT');
+  return { eqs, funcs };
+}
+const rotItem = (k) => k.includes('|') ? k.split('|')[0] + ' Eq ' + k.split('|')[1] : k === 'OUT' ? 'Outros (CPU, TM)' : k + (FN[k] ? ' – ' + FN[k].n : '');
+function abrirAssistente() {
+  const it = itensServico(), pm = proxMes();
+  WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias: [], grupos: {}, selMil: null, pm };
+  wzRender(); $('dWz').showModal();
+}
+function wzRender() {
+  const pm = WZ.pm, passos = ['Serviços', 'Férias e licenças', 'Grupos', 'Criar'];
+  let h = '<h2>Criar escala de ' + pm.nome + ' de ' + pm.ano + '</h2><div class="tabs">' + passos.map((t, i) => '<button data-passo="' + (i + 1) + '" class="' + (WZ.passo === i + 1 ? 'on' : '') + '">' + (i + 1) + '. ' + t + '</button>').join('') + '</div>';
+  if (WZ.passo === 1) {
+    const chip = (k) => '<button class="chip" data-svc="' + esc(k) + '"><b>' + esc(rotItem(k)) + '</b></button>';
+    h += '<p class="hint">Quais serviços e equipes vão existir em ' + pm.nome + '? Toque para passar de um lado para o outro.</p>' +
+      '<div class="lane" style="margin-bottom:10px"><h2><span>Em ' + pm.nome + ' (' + WZ.novo.length + ')</span></h2><div class="chips">' + (WZ.novo.map(chip).join('') || '<span class="empty">Nenhum</span>') + '</div></div>' +
+      '<div class="lane"><h2><span>Fora de ' + pm.nome + '</span></h2><div class="chips">' + (WZ.deste.map(chip).join('') || '<span class="empty">Nenhum – todos os serviços de agora continuam</span>') + '</div></div>' +
+      '<h3 style="font-size:15px;margin:12px 0 4px">Nova equipe de viatura</h3><div class="two"><label>Viatura<select id="wzF">' + M.config.funcoes.filter((f) => f.veic && !f.oculta).map((f) => '<option>' + esc(f.c) + '</option>').join('') + '</select></label><label>&nbsp;<button class="btn" id="wzAddEq" style="width:100%">Adicionar equipe</button></label></div>';
+  } else if (WZ.passo === 2) {
+    const ativos = P.filter((p) => !isFora(code(p, ND)));
+    h += '<p class="hint">Quem estará de férias ou licença em ' + pm.nome + '? Escolha o militar, o tipo e os dias.</p>' +
+      '<div class="two"><label>Militar<select id="wzM">' + ativos.map((p) => '<option value="' + p.id + '">' + esc(nome(p)) + '</option>').join('') + '</select></label><label>Tipo<select id="wzC">' + Object.keys(AUS).map((c) => '<option value="' + c + '">' + c + ' – ' + esc(AUS_NOME[c]) + '</option>').join('') + '</select></label></div>' +
+      '<div class="two"><label>Do dia<input id="wzDe" type="number" min="1" max="' + pm.N + '" value="1"></label><label>Até o dia<input id="wzAte" type="number" min="1" max="' + pm.N + '" value="' + pm.N + '"></label></div><button class="btn" id="wzAddF">Incluir</button>' +
+      '<div style="margin-top:10px">' + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span><b>' + esc(nome(p)) + '</b> – ' + x.c + ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0') + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
+  } else if (WZ.passo === 3) {
+    const ativos = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS');
+    const gDe = (p) => WZ.grupos[p.id] || grupoDe(p);
+    const usados = new Set(WZ.novo.filter((k) => k.includes('|')).map((k) => grupoFn(k.split('|')[0])));
+    h += '<p class="hint">Confira quem fica em cada grupo. Toque no militar e depois no grupo de destino. Nas viaturas, cada equipe recebe um sargento como comandante e os soldados trocam de equipe em relação a este mês. Folguista é o coringa.</p>' + (WZ.selMil !== null ? '<p class="err">Movendo: ' + esc(nome(P.find((p) => p.id === WZ.selMil))) + ' – toque no grupo de destino</p>' : '');
+    GRUPOS.filter((g) => g !== 'Administração').forEach((g) => {
+      const ms = ativos.filter((p) => gDe(p) === g);
+      const nEq = WZ.novo.filter((k) => k.includes('|') && grupoFn(k.split('|')[0]) === g).length;
+      const sg = ms.filter((p) => GRAD.test(p.pg) && p.g !== 'ASP').length;
+      h += '<div class="lane" data-grp="' + esc(g) + '" style="margin-bottom:8px"><h2><span>' + esc(g) + (nEq ? '<i>' + nEq + ' equipe(s) · ' + sg + ' sargento(s)' + (usados.has(g) && sg < nEq ? ' – faltam ' + (nEq - sg) + ' comandante(s)' : '') + '</i>' : '') + '</span><small>' + ms.length + '</small></h2><div class="chips">' + ms.map((p) => '<button class="chip' + (WZ.selMil === p.id ? ' need' : '') + '" data-mil="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + (WZ.ferias.some((x) => x.m === p.id) ? '<small>' + WZ.ferias.filter((x) => x.m === p.id).map((x) => x.c + ' ' + x.de + '–' + x.ate).join(', ') + '</small>' : '') + '</button>').join('') + '</div></div>';
+    });
+  } else {
+    const o = gerarMesSeguinte({ slots: WZ.novo.filter((k) => k.includes('|')), funcs: WZ.novo.filter((k) => !k.includes('|')).flatMap((k) => (k === 'OUT' ? M.config.funcoes.filter((f) => f.lane === 'OUT').map((f) => f.c) : [k])), ferias: WZ.ferias, grupos: WZ.grupos, remontar: true });
+    WZ.gerado = o;
+    const r = o.resumo;
+    h += '<p class="hint">' + o.config.militares.length + ' militares · ' + o.config.funcoes.length + ' serviços · ' + WZ.ferias.length + ' férias/licenças. Depois de criar, tudo pode ser ajustado no quadro, e o "Preencher lacunas" completa o que faltar.</p>' +
+      '<h3 style="font-size:15px;margin:8px 0 4px">Equipes</h3>' + r.equipes.map((x) => '<div class="drow"><span>' + esc(x.txt) + (x.alerta ? ' <b style="color:var(--bad)">⚠ ' + esc(x.alerta) + '</b>' : '') + '</span></div>').join('') +
+      (r.folga.length ? '<p class="hint"><b>Começam de folga (sem ciclo fixo):</b> ' + r.folga.map(esc).join(', ') + '</p>' : '') +
+      '<p class="err" id="wzE"></p>';
+  }
+  h += '<div class="opts">' + (WZ.passo > 1 ? '<button class="btn" data-nav="-1">Voltar</button>' : '') + (WZ.passo < 4 ? '<button class="btn pri" data-nav="1">Próximo</button>' : '<button class="btn pri" id="wzOk">Criar escala de ' + pm.nome + '</button>') + '<button class="btn" id="wzX">Cancelar</button></div>';
+  $('wzB').innerHTML = h;
+}
+$('wzB').onclick = async (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'wzX') { $('dWz').close(); WZ = null; return; }
+  if (t.dataset.nav) { WZ.passo += +t.dataset.nav; WZ.selMil = null; wzRender(); $('dWz').scrollTop = 0; return; }
+  if (t.dataset.passo) { WZ.passo = +t.dataset.passo; WZ.selMil = null; wzRender(); return; }
+  if (t.dataset.svc) { const k = t.dataset.svc; if (WZ.novo.includes(k)) { WZ.novo = WZ.novo.filter((x) => x !== k); WZ.deste.push(k); } else { WZ.deste = WZ.deste.filter((x) => x !== k); WZ.novo.push(k); } wzRender(); return; }
+  if (t.id === 'wzAddEq') {
+    const f = $('wzF').value, letras = [...WZ.novo, ...WZ.deste].filter((k) => k.startsWith(f + '|')).map((k) => k.split('|')[1]);
+    const num = letras.length && letras.every((x) => /^\d+$/.test(x));
+    let nova; if (num || !letras.length) { nova = String(Math.max(0, ...letras.map(Number).filter((n) => !isNaN(n))) + 1); if (!letras.length) nova = 'A'; } else { const ult = letras.sort().pop(); nova = String.fromCharCode(ult.charCodeAt(0) + 1); }
+    WZ.novo.push(f + '|' + nova); wzRender(); return;
+  }
+  if (t.id === 'wzAddF') {
+    let a = +$('wzDe').value || 1, b = +$('wzAte').value || WZ.pm.N; if (a > b) [a, b] = [b, a];
+    WZ.ferias.push({ m: +$('wzM').value, c: $('wzC').value, de: Math.max(1, a), ate: Math.min(WZ.pm.N, b) }); wzRender(); return;
+  }
+  if (t.dataset.delf) { WZ.ferias.splice(+t.dataset.delf, 1); wzRender(); return; }
+  if (t.dataset.mil) { const id = +t.dataset.mil; WZ.selMil = WZ.selMil === id ? null : id; wzRender(); return; }
+  if (t.id === 'wzOk') {
+    const o = WZ.gerado; if (!o) return; t.disabled = true; t.textContent = 'Criando…';
+    const { resumo, N, ...dados } = o;
+    try { await api.importar(dados, false); $('dWz').close(); WZ = null; day = 1; criadoAgora = o.id; await iniciarMeses(o.id); toastInfo(o.titulo + ' criada. Confira as Verificações e use "Preencher lacunas".'); }
+    catch (err) { $('wzE').textContent = 'Não foi possível criar: ' + (err.message || err) + (/existe/.test(String(err.message)) ? ' (o mês já foi criado – abra-o pelo seletor de mês)' : ''); t.disabled = false; t.textContent = 'Criar escala de ' + WZ.pm.nome; }
+  }
+};
+// tocar no grupo de destino (fora dos botões) move o militar selecionado
+$('wzB').addEventListener('click', (e) => {
+  if (!WZ || WZ.passo !== 3 || WZ.selMil === null || e.target.closest('button')) return;
+  const l = e.target.closest('[data-grp]'); if (!l) return;
+  WZ.grupos[WZ.selMil] = l.dataset.grp; WZ.selMil = null; wzRender();
+});
 
 // ---------- mais: restaurar, acessos, importar ----------
 function maisRender() {
   const adm = S.perfil && S.perfil.is_admin;
   $('maB').innerHTML = '<div class="drow"><span><b>Restaurar a escala original</b><br><small class="muted">Volta todas as ' + Object.keys(CEL).length + ' células alteradas para a escala original. Dá para desfazer.</small></span><button class="btn" data-x="rst">Restaurar</button></div>' +
-    (adm ? '<div class="drow"><span><b>Criar o mês seguinte</b><br><small class="muted">Monta o mês inteiro pelas regras de cada grupo; depois é só ajustar.</small></span><button class="btn pri" data-x="gerar">Criar</button></div><div class="drow"><span><b>Acessos à escala</b><br><small class="muted">Quem pode ver e mexer nesta página.</small></span><button class="btn" data-x="acc">Abrir</button></div><div class="drow"><span><b>Importar mês</b><br><small class="muted">Arquivo .json de um mês (gerado pela P3).</small></span><label class="btn" style="display:inline-flex;align-items:center;margin:0">Escolher arquivo<input type="file" accept=".json,application/json" id="impF" hidden></label></div>' : '') +
+    (adm ? '<div class="drow"><span><b>Acessos à escala</b><br><small class="muted">Quem pode ver e mexer nesta página.</small></span><button class="btn" data-x="acc">Abrir</button></div><div class="drow"><span><b>Importar mês</b><br><small class="muted">Arquivo .json de um mês (gerado pela P3).</small></span><label class="btn" style="display:inline-flex;align-items:center;margin:0">Escolher arquivo<input type="file" accept=".json,application/json" id="impF" hidden></label></div>' : '') +
     '<div id="maX2"></div>';
 }
 $('bMais').onclick = () => { maisRender(); $('dMais').showModal(); };
@@ -1101,6 +1210,7 @@ function milRender() {
     (fora.length ? '<h3 style="font-size:16px;margin:16px 0 4px">Fora do pelotão</h3>' + fora.map((p) => '<div class="drow"><span>' + esc(nome(p)) + ' <span class="muted">· desde o dia ' + saiu(p) + '</span></span><button class="btn" data-volta="' + p.id + '">Trazer de volta</button></div>').join('') : '');
 }
 $('bMil').onclick = () => { milRender(); $('dMils').showModal(); };
+$('bNovo').onclick = () => { const a = $('bNovo').dataset.abrir; if (a) { day = 1; criadoAgora = a; $('mesSel').value = a; carregarMes(a); } else abrirAssistente(); };
 $('miX').onclick = () => $('dMils').close();
 $('miB').onclick = (e) => {
   if (e.target.id === 'niOk') {
@@ -1144,23 +1254,8 @@ $('maB').onclick = async (e) => {
     $('dMais').close(); gravar({ cel, desc: 'Escala original restaurada (' + cel.length + ' células)' }); toastInfo('Escala original restaurada – "Desfazer" volta as alterações');
   }
   if (b.dataset.x === 'acc') await acessos();
-  if (b.dataset.x === 'gerar') {
-    const o = gerarMesSeguinte(remontarEq); proximo = o;
-    const ex = (await api.meses()).some((m) => m.id === o.id);
-    const r = o.resumo, li = (t, l) => l.length ? '<p><b>' + t + ' (' + l.length + ')</b><br><small class="muted">' + l.map(esc).join(', ') + '</small></p>' : '';
-    $('maX2').innerHTML = '<h3 style="margin:14px 0 4px">' + esc(o.titulo) + '</h3>' + (ex ? '<p class="err">Esse mês já existe: criar de novo APAGA o que foi feito nele.</p>' : '') +
-      '<p class="hint">' + o.config.militares.length + ' militares (quem saiu do pelotão fica de fora). Férias, licenças e outros afastamentos do mês novo precisam ser lançados (Mês do militar → vários dias).</p>' +
-      '<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="remEq"' + (remontarEq ? ' checked' : '') + ' style="width:22px;height:22px"> Remontar as equipes pelos grupos (sargento comanda; soldados trocam de equipe)</label>' + (r.equipes.length ? '<p><b>Equipes do mês novo</b><br><small>' + r.equipes.map(esc).join('<br>') + '</small></p>' : '') + li('Seguem o ciclo da equipe', r.equipe) + li('Administração pelo dia da semana', r.adm) + li('Repetem o próprio ciclo', r.ciclo) + li('Sem ciclo fixo – começam de folga (use "Preencher lacunas")', r.folga) + li('Aspirantes – sem serviço', r.asp) +
-      '<button class="btn pri" data-x="gerarOk"' + (ex ? ' data-subst="1"' : '') + '>' + (ex ? 'Substituir ' : 'Criar ') + esc(o.titulo) + '</button>';
-  }
-  if (b.dataset.x === 'gerarOk' && proximo) {
-    if (b.dataset.subst && !b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Confirmar: apagar e criar de novo'; return; }
-    const o = proximo; proximo = null; const { resumo, ...dados } = o;
-    try { await api.importar(dados, !!b.dataset.subst); $('dMais').close(); day = 1; await iniciarMeses(o.id); toastInfo(o.titulo + ' criado. Confira as Verificações e use "Preencher lacunas".'); }
-    catch (err) { toastErro('Não foi possível criar: ' + (err.message || err)); }
-  }
 };
-let proximo = null, remontarEq = true;
+let MESES = [], criadoAgora = null;
 async function acessos(msg) {
   let lst; try { lst = await api.perfis(); } catch (e) { $('maX2').innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; return; }
   lst.sort((a, b) => (a.is_admin || a.pode_escala) - (b.is_admin || b.pode_escala) || a.nome.localeCompare(b.nome));
@@ -1169,7 +1264,6 @@ async function acessos(msg) {
 }
 $('maB').addEventListener('click', async (e) => { const b = e.target.closest('button[data-uid]'); if (!b) return; b.disabled = true; try { await api.setEscala(b.dataset.uid, b.dataset.v === 'true'); await acessos(); } catch (err) { await acessos(err.message || String(err)); } });
 $('maB').addEventListener('change', async (e) => {
-  if (e.target.id === 'remEq') { remontarEq = e.target.checked; const g = $('maB').querySelector('button[data-x="gerar"]'); if (g) g.click(); return; }
   if (e.target.id !== 'impF' || !e.target.files[0]) return;
   try {
     const o = JSON.parse(await e.target.files[0].text());
@@ -1209,14 +1303,18 @@ async function iniciarMeses(prefId) {
     return;
   }
   $('mesSel').innerHTML = ms.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.titulo) + '</option>').join('');
-  const id = ms.some((m) => m.id === prefId) ? prefId : ms[0].id;
+  MESES = ms;
+  const hj = new Date(), doMes = ms.find((m) => m.ano === hj.getFullYear() && m.mes === hj.getMonth() + 1);
+  const pedido = new URLSearchParams(location.search).get('mes');
+  // abre no mês em que estamos (para todos); só outro se pedido no endereço ou acabou de ser criado
+  const id = ms.some((m) => m.id === prefId) && (prefId === pedido || prefId === criadoAgora) ? prefId : doMes ? doMes.id : ms.some((m) => m.id === prefId) ? prefId : ms[0].id;
   $('mesSel').value = id;
   $('who').innerHTML = esc(S.perfil.nome) + '<button id="bOut">Sair</button>';
   $('bOut').onclick = async () => { await api.sair(); location.reload(); };
   await carregarMes(id);
 }
 $('destaque').onclick = (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; pref.destaque = b.dataset.m; salvaPref(); render(); };
-$('mesSel').onchange = () => { day = 0; carregarMes($('mesSel').value); };
+$('mesSel').onchange = () => { day = 0; criadoAgora = $('mesSel').value; carregarMes($('mesSel').value); };
 let carregaN = 0;
 async function carregarMes(id, silencioso) {
   const n = ++carregaN;
