@@ -74,6 +74,8 @@ main{max-width:1280px;margin:0 auto;padding:12px}
 #vl{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-height:340px;overflow:auto}
 #vl li{font-size:14px;padding:6px 8px;border-radius:8px;background:var(--bg);cursor:pointer;border-left:5px solid var(--sky)}
 #vl li.alto{border-left-color:var(--bad)}#vl li.carga{border-left-color:var(--purple)}#vl li.medio{border-left-color:var(--or)}
+#vl li.aceito{border-left-color:#7a8699;opacity:.85}#vl li small.acx{display:block;color:var(--muted,#5b6577);margin-top:3px}
+#vl li .acb{display:inline-block;margin-top:5px;min-height:34px;padding:4px 10px;border:1px solid #c9d3e3;border-radius:8px;background:#fff;color:var(--navy);font-size:13px;font-weight:600;cursor:pointer}
 #vl li.gh{background:none;border:0;cursor:default;font-weight:700;padding:8px 2px 2px}
 
 .board{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:14px}
@@ -536,7 +538,10 @@ function alertas() {
       else if (e && (miss.length || cov.length)) add('info', null, d, 'Dia ' + d + ': ' + l + ' Equipe ' + e + (miss.length ? ' desfalcada – ' + miss.map((x) => nome(x) + ' (' + code(x, d) + ')').join(', ') : '') + (cov.length ? (miss.length ? '; ' : ' com reforço – ') + 'cobertura: ' + cov.map(nome).join(', ') : ''), 'crew:' + l);
     });
   }
-  const o = { alto: 0, carga: 1, medio: 2, info: 3 };
+  // grave aceito pelo administrador: sai dos graves, mas fica listado com quem aceitou, quando e por quê
+  const ac = {}; (M.config.aceitos || []).forEach((x) => { ac[x.k] = x; });
+  A.forEach((a) => { if (a.v === 'alto' && ac[a.k]) { a.v = 'aceito'; a.ac = ac[a.k]; } });
+  const o = { alto: 0, carga: 1, medio: 2, info: 3, aceito: 4 };
   return A.sort((a, b) => o[a.v] - o[b.v] || a.d - b.d);
 }
 const visiveis = (A) => A.filter((a) => !a.d || a.d >= prmA);
@@ -675,10 +680,10 @@ function render() {
   const emServ = P.filter((p) => isOp(code(p, day))).length;
   $('figs').innerHTML = '<span><b>' + dsem(day) + ' ' + day + '</b></span><span><b>' + emServ + '</b>em serviço</span><span><b>' + (by.DISP || []).length + '</b>de folga</span><span><b>' + (by.AUS || []).length + '</b>afastados</span><span><b style="color:' + (faltam.length ? 'var(--bad)' : 'inherit') + '">' + faltam.length + '</b>' + (faltam.length ? 'funções faltando gente: ' + esc(faltam.map((l) => l.c).join(', ')) : 'funções faltando gente') + '</span>';
   const cnt = (v) => VA.filter((a) => a.v === v).length;
-  $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + (modoCPU() ? '' : cnt('carga') + ' de carga, ') + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos';
-  const GT = { alto: 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
+  $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + (modoCPU() ? '' : cnt('carga') + ' de carga, ') + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos' + (cnt('aceito') ? ', ' + cnt('aceito') + ' aceitos' : '');
+  const GT = { aceito: 'Graves aceitos (com registro)', alto: modoCPU() ? 'Graves – turno sem CPU, sem oficial, dois dias seguidos, posto errado' : 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
   let lastV = '';
-  $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + '</li>').join('') || '<li>Nenhum alerta.</li>';
+  $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + (a.v === 'aceito' ? '<small class="acx">Aceito por ' + esc(a.ac.por || '') + ' em ' + esc(new Date(a.ac.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' – ' + esc(a.ac.motivo || '') + '</small>' + (ADM() ? '<button class="acb" data-unac="' + i + '">Desfazer aceite</button>' : '') : a.v === 'alto' && ADM() ? '<button class="acb" data-ac="' + i + '">Confirmar e aceitar</button>' : '') + '</li>').join('') || '<li>Nenhum alerta.</li>';
   const pr = prm(); ['H', 'S', 'F', 'D'].forEach((k) => { const el = $('p' + k); if (document.activeElement !== el) el.value = pr[k]; el.disabled = !ADM(); el.title = ADM() ? '' : 'Só o administrador altera'; });
   if (document.activeElement !== $('pA')) $('pA').value = prmA;
   $('pA').max = ND;
@@ -873,6 +878,8 @@ function relatorioCmt() {
   h += '<h3>5. Alterações na escala</h3><p>' + lg.length + ' alterações registradas' + (lg.length ? ': ' + Object.entries(porQuem).map(([q, n]) => esc(q) + ' (' + n + ')').join(', ') : '') + '. Cada alteração fica no histórico com autor, data e hora.</p>';
   { const pm = {}; AJ.forEach((a) => { const k = a.motivo; pm[k] = pm[k] || { n: 0, m: 0 }; pm[k].n++; pm[k].m += a.minutos; });
     h += '<h3>6. Realizado (o que mudou na hora)</h3><p>' + (Object.entries(pm).map(([k, o]) => o.n + ' ' + esc(MOTIVO[k]) + ' (' + fmtBH(o.m) + ')').join(' · ') || 'Nenhum lançamento.') + '</p>'; }
+  { const acs = AL.filter((a) => a.v === 'aceito');
+    h += '<h3>7. Graves aceitos pelo administrador</h3>' + (acs.length ? '<ul>' + acs.map((a) => '<li>' + esc(a.t) + ' – <i>aceito por ' + esc(a.ac.por || '') + ' em ' + esc(fdt(a.ac.em)) + ': ' + esc(a.ac.motivo || '') + '</i></li>').join('') + '</ul>' : '<p>Nenhum.</p>'); }
   h += '<h3>7. Pendências graves</h3>' + (graves.length ? '<ul>' + graves.slice(0, 20).map((a) => '<li>' + esc(a.t) + '</li>').join('') + (graves.length > 20 ? '<li>… e mais ' + (graves.length - 20) + '</li>' : '') + '</ul>' : '<p>Nenhuma.</p>');
   h += '<p style="margin-top:36px">______________________________________<br>Responsável pela escala</p></div>';
   const txt = ['*Relatório da escala – ' + M.titulo + '*', ativos.length + ' militares · ' + graves.length + ' pendências graves · ' + deve.length + ' devendo horas · ' + sobra.length + ' com sobra',
@@ -1189,7 +1196,29 @@ $('shC').onclick = (e) => {
   const b = e.target.closest('button[data-to]'); if (!b || sel === null) return; const to = b.dataset.to; if (to === 'MES') { abrirMilitar(sel); return; } if (to === 'PERM') { abrirPermuta(sel); return; } mover(sel, to); };
 $('shX').onclick = fecharFolha;
 $('busca').onchange = () => { const v = $('busca').value.trim().toLowerCase(); const p = P.find((x) => nome(x).toLowerCase() === v) || P.find((x) => nome(x).toLowerCase().includes(v)); $('busca').value = ''; if (p && v) abrirMilitar(p.id); };
-$('vl').onclick = (e) => { const li = e.target.closest('li[data-i]'); if (!li) return; const a = visiveis(AL)[+li.dataset.i];
+function aceitarGrave(a) {
+  $('dfT').textContent = 'Aceitar este alerta grave?';
+  $('dfS').innerHTML = '<b>' + esc(a.t) + '</b><br>Ele deixa de contar como grave, mas fica registrado com seu nome, a data e o motivo (aparece em "Graves aceitos" e no histórico de alterações).<textarea id="acM" rows="3" placeholder="Motivo (obrigatório) – ex.: autorizado pelo Cmt Cia; militar dobrou por falta de efetivo" style="display:block;width:100%;margin-top:8px;padding:8px;border:1px solid #c9d3e3;border-radius:8px;font:inherit"></textarea>';
+  confOk = () => {
+    const m = ($('acM').value || '').trim();
+    if (m.length < 5) { toastErro('Escreva o motivo do aceite (pelo menos 5 letras).'); setTimeout(() => aceitarGrave(a), 50); return; }
+    const cfg = structuredClone(M.config);
+    cfg.aceitos = (cfg.aceitos || []).filter((x) => x.k !== a.k).concat([{ k: a.k, t: a.t, d: a.d || 0, motivo: m, por: (S.perfil && S.perfil.nome) || '', em: new Date().toISOString() }]);
+    gravar({ cfg, desc: 'Grave aceito – ' + a.t + ' | Motivo: ' + m });
+    toastInfo('Aceito e registrado.');
+  };
+  $('dConf').showModal(); setTimeout(() => { const t = $('acM'); if (t) t.focus(); }, 50);
+}
+function desfazerAceite(a) {
+  confirmar('Desfazer o aceite?', 'O alerta volta a contar como grave: ' + a.t, () => {
+    const cfg = structuredClone(M.config); cfg.aceitos = (cfg.aceitos || []).filter((x) => x.k !== a.k);
+    gravar({ cfg, desc: 'Aceite desfeito – ' + a.t });
+  });
+}
+$('vl').onclick = (e) => {
+  const bA = e.target.closest('button[data-ac],button[data-unac]');
+  if (bA) { e.stopPropagation(); if (!ADM()) { toastInfo('Só o administrador aceita alertas graves.'); return; } const a = visiveis(AL)[+(bA.dataset.ac || bA.dataset.unac)]; if (a) (bA.dataset.ac ? aceitarGrave : desfazerAceite)(a); return; }
+  const li = e.target.closest('li[data-i]'); if (!li) return; const a = visiveis(AL)[+li.dataset.i];
   const rl = /^(cob|exc|asp|cmt):([^|]+)/.exec(a.k || ''); if (rl) { day = a.d; foco = null; fecharFolha(); render(); const el = document.querySelector('.lane[data-l="' + CSS.escape(rl[2]) + '"]'); if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => el.classList.remove('hl'), 2500); } return; } if (a.d) day = a.d; foco = a.p ? a.p.id : null; fecharFolha(); render(); const el = foco !== null && document.querySelector('.c[data-id="' + foco + '"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
 $('toast').onclick = (e) => { const b = e.target.closest('button[data-a]'); if (!b) return; $('toast').hidden = true; if (b.dataset.a === 'undo') desfazer(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) fecharFolha(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); desfazer(); } });
