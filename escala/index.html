@@ -518,11 +518,11 @@ function alertas() {
   (M.config.notas || []).forEach((n) => add('info', null, n.d, 'Dia ' + n.d + ': ' + n.t));
   for (let d = 1; d <= ND; d++) {
     lanesFor(d).forEach((l) => {
-      const f = FN[l.c], inl = naRaia(l.c, d), n = inl.length;
+      const f = FN[l.c], inl0 = naRaia(l.c, d), inl = modoCPU() ? inl0.filter((p) => postoOk(p, code(p, d))) : inl0, n = inl.length;
       if (l.veic && l.need && n < 2) add('alto', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + (n ? 'só 1 ocupante (' + nome(inl[0]) + ')' : 'nenhum ocupante'), 'cob:' + l.c);
       else if (n < l.need) add(modoCPU() ? 'alto' : 'medio', null, d, 'Dia ' + d + ': ' + (modoCPU() && !n ? 'sem ' + l.n + ' escalado' : l.n + ' com ' + n + ' de ' + l.need), 'cob:' + l.c);
       if (l.need && n > l.need && !modoCPU()) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?', 'exc:' + l.c);
-      inl.forEach((p) => { const c = code(p, d); if (!postoOk(p, c)) add('medio', p, d, 'Dia ' + d + ': ' + nome(p) + ' em ' + c + ' – serviço de ' + postosTxt(c), 'posto:' + p.id + '|' + d); });
+      inl0.forEach((p) => { const c = code(p, d); if (!postoOk(p, c)) add(modoCPU() ? 'alto' : 'medio', p, d, 'Dia ' + d + ': ' + nome(p) + ' em ' + c + ' – serviço de ' + postosTxt(c), 'posto:' + p.id + '|' + d); });
       if (f && f.asp && n && !inl.some((p) => p.g === 'ASP')) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem aspirante comandante', 'asp:' + l.c);
       if (f && f.cmt && n && !inl.some(ehGrad)) {
         const sdc = inl.find((p) => ehCmt(p, d, l.c));
@@ -957,14 +957,14 @@ function abrirRaia(k) {
   const n = naRaia(k, day).length;
   $('shT').textContent = l.n + ' · dia ' + day + ' (' + dsem(day) + ')';
   $('shS').textContent = (l.need ? n + ' de ' + l.need + (n < l.need ? ' – falta ' + (l.need - n) : '') + '. ' : n + ' escalado(s). ') + 'Toque em quem vai para ' + k + ':';
-  const cand = P.filter((p) => p.g !== 'PCS' && isOff(code(p, day)) && (p.g !== 'ASP' || FN[k].asp)).map((p) => ({ p, r: podeSer(p, day, k), h: stats(p)[1] }));
+  const cand = P.filter((p) => escalavel(p) && isOff(code(p, day)) && (aspOk(p) || FN[k].asp)).map((p) => ({ p, r: podeSer(p, day, k), h: stats(p)[1] }));
   const faltaCmt = FN[k] && FN[k].cmt && !naRaia(k, day).some(ehGrad), resolve = (p) => faltaCmt && ehGrad(p) ? 0 : 1;
   cand.sort((a, b) => (a.r !== true) - (b.r !== true) || resolve(a.p) - resolve(b.p) || ordemGrupo(a.p, day, k) - ordemGrupo(b.p, day, k) || bancoMin(a.p) - bancoMin(b.p)); // no mesmo grupo, quem deve mais horas primeiro
   $('shC').innerHTML = (cand.map(({ p, r, h }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + '</b><small>' + esc(r !== true ? r : (faltaCmt && ehGrad(p) ? 'resolve o comandante · ' : '') + ROTULO_ORDEM[ordemGrupo(p, day, k)] + ' · ' + grupoDe(p) + ' · banco ' + fmtBH(bancoMin(p))) + '</small></button>').join('') || '<span class="hint">Ninguém de folga neste dia.</span>') + '<button class="chip" data-outros="1"><b>Outros militares…</b><small>quem já está em outra função</small></button>';
   $('sheet').hidden = false;
 }
 function abrirRaiaOutros(k) {
-  const cand = P.filter((p) => p.g !== 'PCS' && !isOff(code(p, day)) && laneOf(code(p, day)) !== k).map((p) => ({ p, r: podeSer(p, day, k) }));
+  const cand = P.filter((p) => escalavel(p) && !isOff(code(p, day)) && laneOf(code(p, day)) !== k).map((p) => ({ p, r: podeSer(p, day, k) }));
   $('shC').innerHTML = cand.map(({ p, r }) => '<button class="chip' + (r !== true ? ' warn' : '') + '" data-pid="' + p.id + '"><b>' + esc(nome(p)) + ' (' + esc(code(p, day)) + ')</b><small>' + esc(r !== true ? r : 'sai de ' + code(p, day)) + '</small></button>').join('');
 }
 let permDe = null;
@@ -972,7 +972,7 @@ function abrirPermuta(pid) {
   const p = P.find((x) => x.id === pid), c = code(p, day);
   permDe = pid;
   $('shS').textContent = 'Trocar ' + nome(p) + ' (' + c + ') com quem, no dia ' + day + '? Os dois trocam de função num passo só.';
-  const lst = P.filter((x) => x.id !== pid && x.g !== 'PCS' && !isFora(code(x, day)) && code(x, day) !== c && (x.g !== 'ASP') === (p.g !== 'ASP'));
+  const lst = P.filter((x) => x.id !== pid && escalavel(x) && !isFora(code(x, day)) && code(x, day) !== c && (modoCPU() || (x.g !== 'ASP') === (p.g !== 'ASP')));
   lst.sort((a, b) => isOp(code(b, day)) - isOp(code(a, day)) || String(laneOf(code(a, day))).localeCompare(String(laneOf(code(b, day)))));
   $('shC').innerHTML = lst.map((x) => { const r = podeSer(x, day, c); return '<button class="chip' + (r !== true ? ' warn' : '') + '" data-perm="' + x.id + '"><b>' + esc(nome(x)) + ' (' + esc(code(x, day)) + ')</b><small>' + esc(r !== true ? r : equipe(x, day).txt) + '</small></button>'; }).join('');
 }
@@ -994,6 +994,9 @@ const txtFerias = (f) => 'férias pelo plano (' + fmtBR(f.inicio) + ' a ' + fmtB
 // Escala de CPU: não é escala fixa – folga e carga horária não importam (as horas contam, mas não aparecem).
 // O que importa: turno sem CPU e militar escalado em dois dias seguidos.
 const modoCPU = () => !!(M && (M.config.modo === 'cpu' || /^cpu-/.test(M.id)));
+// quem pode ser escalado pelas folhas/preenchimento: no CPU todos (estão cadastrados como PCS)
+const escalavel = (p) => modoCPU() || !!M.config.todosCobrem || p.g !== 'PCS';
+const aspOk = (p) => modoCPU() || p.g !== 'ASP';
 const svcCPU = (c) => !!(FN[c] && FN[c].op && !FN[c].oculta && FN[c].lane !== 'OUT');
 // serviço restrito a certos postos (ex.: supervisão só capitão; APF tenentes e capitães)
 const postoOk = (p, c) => { const f = FN[c]; return !f || !f.postos || f.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); };
@@ -1236,14 +1239,14 @@ $('flOk').onclick = () => {
       const temCmt = naRaia(l.c, d).some(ehGrad);
       const daEquipe = (p) => { const t = team(p, d); return t && t[0] === l.c ? 0 : 1; };
       const precisaCmt = (p) => (f.cmt && !temCmt && !ehGrad(p)) ? 1 : 0;
-      const cand = P.filter((p) => p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => precisaCmt(a) - precisaCmt(b) || ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || prefFill(a) - prefFill(b) || bancoMin(a) - bancoMin(b));
+      const cand = P.filter((p) => escalavel(p) && aspOk(p) && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => precisaCmt(a) - precisaCmt(b) || ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || prefFill(a) - prefFill(b) || bancoMin(a) - bancoMin(b));
       if (!cand.length) { fail.push('Dia ' + d + ': ' + l.n + ' continua com ' + n + ' de ' + l.need); break; }
       const p = cand[0]; CEL[p.id + '_' + d] = l.c; plano.push({ p, d, c: l.c, obs: ROTULO_ORDEM[ordemGrupo(p, d, l.c)] + (precisaCmt(p) ? ' · sem comandante' : '') }); n++;
     }
     // guarnição completa mas sem graduado: propõe trocar um soldado por um graduado de folga
     const g = naRaia(l.c, d);
     if (f.cmt && g.length && !g.some(ehGrad)) {
-      const gr = P.filter((p) => ehGrad(p) && p.g !== 'PCS' && p.g !== 'ASP' && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || bancoMin(a) - bancoMin(b))[0];
+      const gr = P.filter((p) => ehGrad(p) && escalavel(p) && aspOk(p) && code(p, d) === 'F' && podeSer(p, d, l.c) === true).sort((a, b) => ordemGrupo(a, d, l.c) - ordemGrupo(b, d, l.c) || bancoMin(a) - bancoMin(b))[0];
       if (!gr) fail.push('Dia ' + d + ': ' + l.n + ' sem graduado e nenhum graduado de folga disponível');
       else {
         const sai = g.slice().sort((a, b) => (ordemGrupo(b, d, l.c) === 0 ? 0 : 1) - (ordemGrupo(a, d, l.c) === 0 ? 0 : 1) || bancoMin(b) - bancoMin(a))[0];
