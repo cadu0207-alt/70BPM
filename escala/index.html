@@ -309,7 +309,9 @@ function apiSupabase() {
       const log = await tudo(() => sb.from('escala_log').select('id,lote,tipo,militar_id,dia,antes,depois,descricao,feito_por,feito_por_nome,feito_em,desfeito').eq('mes_id', id).order('id', { ascending: false }));
       let aj = [];
       try { aj = chk(await sb.from('escala_ajustes').select('id,militar_id,dia,minutos,motivo,obs,feito_por,feito_por_nome,feito_em').eq('mes_id', id).eq('removido', false).order('dia')); } catch (e) { aj = []; }
-      return { mes, cel, log, aj };
+      let fer = [];
+      try { fer = chk(await sb.from('escala_ferias').select('npm,inicio,fim,bloqueio_ate,retorno,dias,origem')); } catch (e) { fer = []; }
+      return { mes, cel, log, aj, fer };
     },
     async ajustar(id, m, d, min, mot, obs) { return chk(await sb.rpc('escala_ajustar', { p_mes: id, p_militar: m, p_dia: d, p_minutos: min, p_motivo: mot, p_obs: obs })); },
     async aplicar(id, cel, cfg, versao, desc) { return chk(await sb.rpc('escala_aplicar', { p_mes: id, p_celulas: cel, p_config: cfg, p_versao: versao, p_descricao: desc })); },
@@ -357,7 +359,8 @@ const meu = (l) => !!(S.user && l.feito_por === S.user.id);
 let M = null;        // { id, titulo, ano, mes, config, versao }
 let CEL = {};        // 'militar_dia' -> código (só o que difere da base)
 let LOG = [];        // histórico (mais novo primeiro)
-let AJ = [];         // realizado: ajustes de horas (prorrogação, falta, troca na hora) com justificativa
+let AJ = [];
+let FER = [];        // plano de férias (PAF): período bloqueado até o dia útil de volta         // realizado: ajustes de horas (prorrogação, falta, troca na hora) com justificativa
 let P = [], FN = {}, ND = 31, day = 0, sel = null, foco = null, AL = [], CR = {};
 let fila = Promise.resolve(), pendentes = 0, desassinar = null, recarregarT = null;
 const LKEY = 'escala70-pref';
@@ -493,6 +496,9 @@ function alertas() {
     if (p.aviso) { const ds = []; for (let d = p.aviso.desde; d <= ND; d++) if (isOp(code(p, d))) ds.push(d); if (ds.length) add('medio', p, ds[0], nm + ': ' + p.aviso.t + ' (escalado nos dias ' + ds.join(', ') + ')', 'aviso'); }
     if (s === 0 && p.g !== 'PCS' && p.g !== 'ASP' && !p.base.every((x) => isAus(x)) && !Array.from({ length: ND }, (_, i) => code(p, i + 1)).some(isFora)) add('info', p, 0, nm + ': nenhum serviço operacional no mês', 'semserv');
   });
+  P.forEach((p) => { if (!p.npm) return; const vistos = new Map();
+    for (let d = 1; d <= ND; d++) { const fe = feriasDia(p, d), c = code(p, d); if (!fe || isAus(c) || isFora(c)) continue; const k = fe.inicio; if (!vistos.has(k)) vistos.set(k, { fe, dias: [], serv: [] }); const o = vistos.get(k); o.dias.push(d); if (c && c !== 'F') o.serv.push(d + ' ' + c); }
+    vistos.forEach((o) => add(o.serv.length ? 'alto' : 'medio', p, o.dias[0], nome(p) + ': ' + txtFerias(o.fe) + ' – ' + (o.serv.length ? 'escalado em ' + o.serv.join(', ') : 'falta lançar FE nos dias ' + o.dias.join(', ')), 'ferias:' + p.id + '|' + o.fe.inicio)); });
   (M.config.notas || []).forEach((n) => add('info', null, n.d, 'Dia ' + n.d + ': ' + n.t));
   for (let d = 1; d <= ND; d++) {
     lanesFor(d).forEach((l) => {
@@ -955,12 +961,19 @@ function permutar(a, b) {
 }
 function fecharFolha() { permDe = null; raiaAberta = null; sel = null; $('sheet').hidden = true; document.querySelectorAll('.c.sel').forEach((x) => x.classList.remove('sel')); }
 // motivo curto quando o destino fere uma regra (aparece em vermelho no botão; não impede)
+// plano de férias: a data do dia d deste mês está dentro de algum período (início até o fim estendido pelo fim de semana/feriado)?
+const dataIso = (d, mes, ano) => (ano || M.ano) + '-' + String(mes || M.mes).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+const fmtBR = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+const feriasDe = (p, iso) => p && p.npm ? FER.find((f) => f.npm === p.npm && f.inicio <= iso && iso <= f.bloqueio_ate) : null;
+const feriasDia = (p, d) => feriasDe(p, dataIso(d));
+const txtFerias = (f) => 'férias pelo plano (' + fmtBR(f.inicio) + ' a ' + fmtBR(f.fim) + ', volta ' + fmtBR(f.retorno) + ')';
 // serviço restrito a certos postos (ex.: supervisão só capitão; APF tenentes e capitães)
 const postoOk = (p, c) => { const f = FN[c]; return !f || !f.postos || f.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); };
 const postosTxt = (c) => { const f = FN[c]; return f && f.postos ? (f.postosTxt || f.postos.join(', ')) : ''; };
 function podeSer(p, d, c) {
   const pr = prm(), f = FN[c]; if (!f) return true;
   if (!postoOk(p, c)) return 'serviço de ' + postosTxt(c);
+  { const fe = feriasDia(p, d); if (fe && !isAus(c)) return txtFerias(fe); }
   const atual = code(p, d), b = base(p, d);
   if (isAus(atual) || isAus(b)) return 'afastado (' + (isAus(atual) ? atual : b) + ')';
   const t = tt(c, d);
@@ -1479,6 +1492,11 @@ function abrirAssistente() {
     let ini = ND; while (ini > 1 && code(p, ini - 1) === c) ini--;
     ferias.push({ m: p.id, c, de: 1, ate: null, auto: true, desde: ini });
   });
+  // plano de férias (PAF) no mês novo: entra pronto, com o bloqueio até o dia útil de volta
+  P.forEach((p) => { if (!p.npm) return; FER.filter((f) => f.npm === p.npm && f.inicio <= dataIso(pm.N, pm.mes, pm.ano) && f.bloqueio_ate >= dataIso(1, pm.mes, pm.ano)).forEach((f) => {
+    const de = f.inicio < dataIso(1, pm.mes, pm.ano) ? 1 : +f.inicio.slice(8, 10), ate = f.bloqueio_ate > dataIso(pm.N, pm.mes, pm.ano) ? pm.N : +f.bloqueio_ate.slice(8, 10);
+    const auto = ferias.find((x) => x.m === p.id && x.auto && x.c === 'FE'); if (auto && de === 1) { auto.ate = ate; auto.paf = true; return; }
+    ferias.push({ m: p.id, c: 'FE', de, ate, paf: true, txt: txtFerias(f) }); }); });
   WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias, grupos: {}, selMil: null, pm };
   wzRender(); $('dWz').showModal();
 }
@@ -1698,7 +1716,7 @@ async function carregarMes(id, silencioso) {
   try { r = await Promise.race([api.carregar(id), new Promise((_, rej) => setTimeout(() => rej(new Error('o servidor demorou mais de 20 s para responder')), 20000))]); }
   catch (e) { if (n !== carregaN) return; if (M && silencioso) { toastErro('Não consegui atualizar: ' + (e.message || e)); return; } gate('<p class="err">Erro ao carregar: ' + esc(e.message || e) + '</p><button class="btn" onclick="location.reload()">Tentar de novo</button>'); return; }
   if (n !== carregaN) return; // chegou uma carga mais nova
-  M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log; AJ = r.aj || [];
+  M = r.mes; CEL = {}; r.cel.forEach((x) => { CEL[x.militar_id + '_' + x.dia] = x.codigo; }); LOG = r.log; AJ = r.aj || []; FER = r.fer || [];
   montar();
   pref.mes = id; salvaPref();
   $('gate').hidden = true; $('app').hidden = false;
