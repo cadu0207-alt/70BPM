@@ -500,7 +500,7 @@ function alertas() {
       const c = d <= ND ? code(p, d) : '';
       const w = isOp(c) && !FN[c].livre, f = c === 'F' || c === 'F/P';
       if (w) rs++; else { if (rs >= pr.S) add('medio', p, d - rs, nm + ': ' + rs + ' serviços seguidos (dias ' + (d - rs) + ' a ' + (d - 1) + ') sem folga', 'seg'); rs = 0; }
-      if (f) rf++; else { if (rf >= pr.F) add('medio', p, d - rf, nm + ': ' + rf + ' folgas seguidas (dias ' + (d - rf) + ' a ' + (d - 1) + ')', 'folg'); rf = 0; }
+      if (f) rf++; else { if (rf >= pr.F) { add('alto', p, d - rf, nm + ': ' + rf + ' dias seguidos de folga (dias ' + (d - rf) + ' a ' + (d - 1) + ') – mais de ' + (pr.F - 1) + ' dias sem serviço', 'folg'); A[A.length - 1].dias = Array.from({ length: rf }, (_, i) => d - rf + i); } rf = 0; }
       if (d <= ND && isAus(base(p, d)) && !isAus(c) && !isOff(c)) add('alto', p, d, nm + ': escalado em ' + c + ' no dia ' + d + ', mas está de ' + AUS_NOME[base(p, d)] + ' (' + base(p, d) + ')', 'aus');
       if (d < ND) {
         const n = code(p, d + 1), t1 = tt(c, d), t2 = tt(n, d + 1);
@@ -681,7 +681,7 @@ function render() {
   $('figs').innerHTML = '<span><b>' + dsem(day) + ' ' + day + '</b></span><span><b>' + emServ + '</b>em serviço</span><span><b>' + (by.DISP || []).length + '</b>de folga</span><span><b>' + (by.AUS || []).length + '</b>afastados</span><span><b style="color:' + (faltam.length ? 'var(--bad)' : 'inherit') + '">' + faltam.length + '</b>' + (faltam.length ? 'funções faltando gente: ' + esc(faltam.map((l) => l.c).join(', ')) : 'funções faltando gente') + '</span>';
   const cnt = (v) => VA.filter((a) => a.v === v).length;
   $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + (modoCPU() ? '' : cnt('carga') + ' de carga, ') + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos' + (cnt('aceito') ? ', ' + cnt('aceito') + ' aceitos' : '');
-  const GT = { aceito: 'Graves aceitos (com registro)', alto: modoCPU() ? 'Graves – turno sem CPU, sem oficial, dois dias seguidos, posto errado' : 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
+  const GT = { aceito: 'Graves aceitos (com registro)', alto: modoCPU() ? 'Graves – turno sem CPU, sem oficial, dois dias seguidos, posto errado' : 'Graves – viatura sem 2, militar afastado escalado, mais de 3 dias de folga', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
   let lastV = '';
   $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + (a.v === 'aceito' ? '<small class="acx">Aceito por ' + esc(a.ac.por || '') + ' em ' + esc(new Date(a.ac.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + ' – ' + esc(a.ac.motivo || '') + '</small>' + (ADM() ? '<button class="acb" data-unac="' + i + '">Desfazer aceite</button>' : '') : a.v === 'alto' && ADM() ? '<button class="acb" data-ac="' + i + '">Confirmar e aceitar</button>' : '') + '</li>').join('') || '<li>Nenhum alerta.</li>';
   const pr = prm(); ['H', 'S', 'F', 'D'].forEach((k) => { const el = $('p' + k); if (document.activeElement !== el) el.value = pr[k]; el.disabled = !ADM(); el.title = ADM() ? '' : 'Só o administrador altera'; });
@@ -691,7 +691,7 @@ function render() {
   $('lanes').innerHTML = lanes.map((l) => lane(l.c, l.n, l.need, by[l.c] || [], '', l.h)).join('');
   // mês
   let t = '<tr><th>Militar</th><th>Serv.</th>' + (modoCPU() ? '' : '<th>Horas</th>') + '<th>⚠</th>' + Array.from({ length: ND }, (_, i) => '<th class="' + (i + 1 === day ? 'on' : '') + '">' + (i + 1) + '<br>' + dsem(i + 1) + '</th>').join('') + '</tr>';
-  const ruim = new Set(AL.filter((a) => a.p && a.d && (a.v === 'alto' || a.v === 'medio')).map((a) => a.p.id + '_' + a.d));
+  const ruim = new Set(AL.filter((a) => a.p && a.d && (a.v === 'alto' || a.v === 'medio')).flatMap((a) => (a.dias || [a.d]).map((d) => a.p.id + '_' + d)));
   P.forEach((p) => {
     if (Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)) return;
     const [s, h] = stats(p), na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
