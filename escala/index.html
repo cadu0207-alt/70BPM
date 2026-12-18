@@ -728,13 +728,15 @@ function foraRanking(p) {
   if (cs.includes('FE')) return 'férias no mês';
   return '';
 }
+// banco em dia: de -10h a +10h (um turno de 10h para mais ou para menos)
+const MARGEM_BH = 600;
 function folgaMin(p) { const e = equipeReal(p); const t = e.f && tt(e.f, ND); return t ? Math.round(hrs(t[0], t[1]) * 60) : 600; }
 function dicaFim(p) {
   if (foraRanking(p)) return '';
   const b = bancoMin(p, ND), fm = folgaMin(p);
   let t = 'Até o fim do mês: ' + fmtBH(b) + ' – ';
-  if (b > 60) { const n = Math.floor(b / fm); t += n >= 1 ? 'sugere-se ' + n + ' folga' + (n > 1 ? 's' : '') : 'sugere-se dispensa de algumas horas'; }
-  else if (b > -600) t += 'em dia, escala normal';
+  if (b > MARGEM_BH) { const n = Math.floor(b / fm); t += n >= 1 ? 'sugere-se ' + n + ' folga' + (n > 1 ? 's' : '') : 'sugere-se dispensa de algumas horas'; }
+  else if (b >= -MARGEM_BH) t += 'em dia, escala normal';
   else { const n = Math.ceil(-b / fm); t += 'sugere-se cobrir ' + n + ' serviço' + (n > 1 ? 's' : ''); }
   return t;
 }
@@ -749,16 +751,16 @@ function renderBanco() {
   $('bhT').textContent = 'Banco de horas – ' + M.titulo + (ate < ND ? ' (até o dia ' + ate + ')' : ' (projeção até o dia ' + ND + ' – recalcula a cada mudança na escala)');
   if (document.activeElement !== $('bhAte')) $('bhAte').value = ate;
   const lin = P.filter((p) => !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate), h: horasAte(p, ate), fora: foraRanking(p), g: grupoDe(p) }));
-  const rk = lin.filter((x) => !x.fora), mais = rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b), dia = rk.filter((x) => x.b <= 60 && x.b > -600).sort((a, b) => b.b - a.b), deve = rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b), fora = lin.filter((x) => x.fora);
-  $('bhCards').innerHTML = '<div style="background:#2e7d55"><b>' + mais.length + '</b>com horas a mais</div><div style="background:#b7791f"><b>' + dia.length + '</b>em dia (+1h a -9:59)</div><div style="background:#c62828"><b>' + deve.length + '</b>devendo (-10h ou mais)</div>';
+  const rk = lin.filter((x) => !x.fora), mais = rk.filter((x) => x.b > MARGEM_BH).sort((a, b) => b.b - a.b), dia = rk.filter((x) => x.b <= MARGEM_BH && x.b >= -MARGEM_BH).sort((a, b) => b.b - a.b), deve = rk.filter((x) => x.b < -MARGEM_BH).sort((a, b) => a.b - b.b), fora = lin.filter((x) => x.fora);
+  $('bhCards').innerHTML = '<div style="background:#2e7d55"><b>' + mais.length + '</b>com mais de 10h a mais</div><div style="background:#b7791f"><b>' + dia.length + '</b>em dia (-10h a +10h)</div><div style="background:#c62828"><b>' + deve.length + '</b>devendo mais de 10h</div>';
   const cls = (m) => (m > 0 ? 'pos' : m < 0 ? 'neg' : '');
   const linha = (x, i, extra) => '<tr data-p="' + x.p.id + '"><td>' + (i + 1) + '</td><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(x.g) + '</small></td><td class="n">' + fmtH(x.h) + '</td><td class="n" data-saldo="' + x.p.id + '" title="Toque para alterar o saldo do mês anterior" style="text-decoration:underline dotted">' + fmtBH(x.p.saldoAnt || 0) + '</td><td class="n ' + cls(x.b) + '">' + fmtBH(x.b) + (dicaFim(x.p) ? '<br><small class="muted" style="white-space:normal;font-weight:400">' + esc(dicaFim(x.p)) + '</small>' : '') + '</td>' + (extra ? '<td>' + extra(x) + '</td>' : '') + '</tr>';
   const cab = (extra) => '<tr><th>#</th><th>Militar</th><th style="text-align:right">Horas</th><th style="text-align:right">Saldo ant.</th><th style="text-align:right">Banco</th>' + (extra ? '<th>' + extra + '</th>' : '') + '</tr>';
   const folgas = (x) => { const n = Math.floor(x.b / folgaMin(x.p)); return n >= 1 ? n + ' folga(s)' : '—'; };
   let h = '<div class="bh">';
-  h += '<h3>1. Com horas a mais – prioridade para folga</h3><div class="scroll" style="max-height:none"><table>' + cab('Folgas possíveis') + (mais.map((x, i) => linha(x, i, folgas)).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
-  h += '<h3 style="border-color:#b7791f">2. Em dia (entre +1h e -9:59) – escala normal</h3><div class="scroll" style="max-height:none"><table>' + cab() + (dia.map((x, i) => linha(x, i)).join('') || '<tr><td colspan="5">Ninguém.</td></tr>') + '</table></div>';
-  h += '<h3 style="border-color:#c62828">3. Devendo horas (-10h ou mais) – sem folga extra; empregar mais se possível</h3><div class="scroll" style="max-height:none"><table>' + cab('Serviços a cobrir') + (deve.map((x, i) => linha(x, i, (y) => Math.ceil(-y.b / folgaMin(y.p)) + ' serviço(s)')).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
+  h += '<h3>1. Mais de 10h a mais – prioridade para folga</h3><div class="scroll" style="max-height:none"><table>' + cab('Folgas possíveis') + (mais.map((x, i) => linha(x, i, folgas)).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
+  h += '<h3 style="border-color:#b7791f">2. Em dia (entre -10h e +10h) – escala normal</h3><div class="scroll" style="max-height:none"><table>' + cab() + (dia.map((x, i) => linha(x, i)).join('') || '<tr><td colspan="5">Ninguém.</td></tr>') + '</table></div>';
+  h += '<h3 style="border-color:#c62828">3. Devendo mais de 10h – sem folga extra; empregar mais se possível</h3><div class="scroll" style="max-height:none"><table>' + cab('Serviços a cobrir') + (deve.map((x, i) => linha(x, i, (y) => Math.ceil(-y.b / folgaMin(y.p)) + ' serviço(s)')).join('') || '<tr><td colspan="6">Ninguém.</td></tr>') + '</table></div>';
   if (fora.length) h += '<h3 style="border-color:var(--line)">Fora do ranking</h3><div class="scroll" style="max-height:none"><table>' + cab('Motivo') + fora.map((x, i) => linha(x, i, (y) => esc(y.fora))).join('') + '</table></div>';
   const nm = (l) => l.map((x) => nome(x.p)).join(', ');
   h += '<div class="rec"><b>Recomendação:</b> ' + (mais.length ? 'folgas para ' + nm(mais.filter((x) => x.b >= folgaMin(x.p))) + '. ' : '') + (deve.length ? 'As vagas abertas podem ser cobertas por quem deve horas: ' + nm(deve) + '. ' : '') + 'Ao tocar numa função para escalar alguém, dentro do mesmo grupo aparece primeiro quem deve mais horas.<br><b>Referência:</b> 1 folga de RP/MP ≈ 10h · RP2 ≈ 10h10 · MP noite/TM ≈ 10h40.</div></div>';
@@ -808,7 +810,7 @@ function renderHist() {
     bar = '<label style="display:flex;gap:6px;align-items:center;font-size:14px">Militar <select id="hiM">' + ativos.map((x) => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(nome(x)) + '</option>').join('') + '</select></label><button class="btn" id="hiPrint">Imprimir / PDF</button><button class="btn" id="hiCopy">Copiar resumo (WhatsApp)</button>';
     const r = resumoMil(p), dica = dicaFim(p);
     h += '<h3>' + esc(nome(p)) + ' · ' + esc(grupoDe(p)) + ' · ' + esc(equipeReal(p).txt || '') + '</h3>';
-    h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + r.s + '</b>serviços</div><div style="background:#2b4c7e"><b>' + fmtH(r.h) + '</b>horas no mês</div><div style="background:' + (bancoMin(p) < -600 ? '#c62828' : bancoMin(p) > 60 ? '#2e7d55' : '#b7791f') + '"><b>' + fmtBH(bancoMin(p)) + '</b>banco no fim do mês</div></div>';
+    h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + r.s + '</b>serviços</div><div style="background:#2b4c7e"><b>' + fmtH(r.h) + '</b>horas no mês</div><div style="background:' + (bancoMin(p) < -MARGEM_BH ? '#c62828' : bancoMin(p) > MARGEM_BH ? '#2e7d55' : '#b7791f') + '"><b>' + fmtBH(bancoMin(p)) + '</b>banco no fim do mês</div></div>';
     if (dica) h += '<p><b>Banco de horas:</b> ' + esc(dica) + '</p>';
     h += '<table><tr><td>Serviços noturnos</td><td class="n">' + r.noite + '</td></tr><tr><td>Serviços em sábado/domingo</td><td class="n">' + r.fds + '</td></tr><tr><td>Folgas</td><td class="n">' + r.folga + '</td></tr><tr><td>Maior sequência de serviços seguidos</td><td class="n">' + r.seq + (r.seq > 1 ? ' (a partir do dia ' + r.seqDe + ')' : '') + '</td></tr><tr><td>Afastamentos</td><td class="n">' + (Object.entries(r.aus).map(([c, n]) => n + ' ' + (AUS_NOME[c] || c)).join(', ') || '—') + '</td></tr><tr><td>Funções</td><td class="n">' + Object.entries(r.fn).sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' ×' + n).join(', ') + '</td></tr><tr><td>Com quem mais trabalhou</td><td class="n">' + Object.entries(r.par).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => esc(nome(pid2(+id))) + ' ×' + n).join(', ') + '</td></tr><tr><td>Alterações na escala dele</td><td class="n">' + r.alt + '</td></tr><tr><td>Realizado (prorrogações, faltas, trocas)</td><td class="n">' + (r.aj ? fmtBH(r.aj) : '—') + '</td></tr></table>';
     const ajs = AJ.filter((a) => a.militar_id === p.id);
@@ -838,7 +840,7 @@ function renderHist() {
     const lg = logCel(), porDia = {}, porQuem = {}, porMil = {};
     lg.forEach((l) => { porDia[l.dia] = (porDia[l.dia] || 0) + 1; porQuem[l.feito_por_nome || '?'] = (porQuem[l.feito_por_nome || '?'] || 0) + 1; porMil[l.militar_id] = (porMil[l.militar_id] || 0) + 1; });
     const pend = {}; AL.filter((a) => a.v === 'alto' && a.d).forEach((a) => { pend[a.d] = (pend[a.d] || 0) + 1; });
-    const deve = op.filter((x) => bancoMin(x.p) <= -600).length, sobra = op.filter((x) => bancoMin(x.p) > 60).length;
+    const deve = op.filter((x) => bancoMin(x.p) < -MARGEM_BH).length, sobra = op.filter((x) => bancoMin(x.p) > MARGEM_BH).length;
     h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + lg.length + '</b>alterações no mês</div><div style="background:' + (Object.keys(pend).length ? '#c62828' : '#2e7d55') + '"><b>' + Object.keys(pend).length + '</b>dias com pendência</div><div style="background:#b7791f"><b>' + deve + ' / ' + sobra + '</b>devendo / com sobra de horas</div></div>';
     h += '<div class="rec"><b>Pontos de atenção:</b>' + (pontos.length ? '<ul>' + pontos.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : ' nenhum desequilíbrio relevante de noturnos, fins de semana ou sequências.') + (Object.keys(pend).length ? '<b>Dias com pendência:</b> ' + Object.keys(pend).map((d) => d + ' (' + pend[d] + ')').join(', ') : '') + '</div>';
     h += '<h3>Distribuição por militar (operacionais)</h3><div class="scroll" style="max-height:none"><table><tr><th>Militar</th><th style="text-align:right">Serv.</th><th style="text-align:right">Noite</th><th style="text-align:right">Fds</th><th style="text-align:right">Seq.</th><th style="text-align:right">Alt.</th><th style="text-align:right">Banco</th></tr>' + op.sort((a, b) => grupoDe(a.p).localeCompare(grupoDe(b.p)) || b.r.s - a.r.s).map((x) => { const bm = bancoMin(x.p); return '<tr data-hm="' + x.p.id + '"><td><b>' + esc(nome(x.p)) + '</b><br><small class="muted">' + esc(grupoDe(x.p)) + '</small></td><td class="n' + (altoG(x, 's') ? ' neg' : '') + '">' + x.r.s + '</td><td class="n' + (altoG(x, 'noite') ? ' neg' : '') + '">' + x.r.noite + '</td><td class="n' + (altoG(x, 'fds') ? ' neg' : '') + '">' + x.r.fds + '</td><td class="n' + (longa(x) ? ' neg' : '') + '">' + x.r.seq + '</td><td class="n">' + x.r.alt + '</td><td class="n ' + (bm > 0 ? 'pos' : bm < 0 ? 'neg' : '') + '">' + fmtBH(bm) + '</td></tr>'; }).join('') + '<tr><td><i>Média</i></td><td class="n">' + mS.toFixed(1) + '</td><td class="n">' + mN.toFixed(1) + '</td><td class="n">' + mF.toFixed(1) + '</td><td></td><td></td><td></td></tr></table></div>';
@@ -861,7 +863,7 @@ function relatorioCmt() {
     const o = (cob[l.c] = cob[l.c] || { n: l.n, dias: 0, ok: 0, falta: [] }); o.dias++; if (g.length >= l.need) o.ok++; else o.falta.push(d);
     if (f && f.cmt && g.length && !g.some(ehGrad)) (semGrad[l.c] = semGrad[l.c] || []).push(d); });
   const bm = op.filter((p) => !foraRanking(p)).map((p) => ({ p, b: bancoMin(p) }));
-  const deve = bm.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b), sobra = bm.filter((x) => x.b > 60).sort((a, b) => b.b - a.b);
+  const deve = bm.filter((x) => x.b < -MARGEM_BH).sort((a, b) => a.b - b.b), sobra = bm.filter((x) => x.b > MARGEM_BH).sort((a, b) => b.b - a.b);
   const aus = {}; ativos.forEach((p) => { for (let d = 1; d <= ND; d++) { const c = code(p, d); if (isAus(c)) { const k = c === 'SAUDE' ? 'AFAST' : c; aus[k] = (aus[k] || 0) + 1; } } });
   const lg = logCel(), porQuem = {}; lg.forEach((l) => { porQuem[l.feito_por_nome || '?'] = (porQuem[l.feito_por_nome || '?'] || 0) + 1; });
   const lanc = LOG.find((l) => l.tipo === 'lancado' && !l.desfeito);
@@ -873,7 +875,7 @@ function relatorioCmt() {
   h += '<div class="bhCards"><div style="background:#2b4c7e"><b>' + ativos.length + '</b>militares no mês (' + op.length + ' operacionais)</div><div style="background:' + (graves.length ? '#c62828' : '#2e7d55') + '"><b>' + graves.length + '</b>pendências graves</div><div style="background:#b7791f"><b>' + deve.length + ' / ' + sobra.length + '</b>devendo / com sobra de horas</div></div>';
   h += '<h3>1. Cobertura dos serviços</h3><table><tr><th>Serviço</th><th style="text-align:right">Dias completos</th><th>Dias abaixo do mínimo</th></tr>' + Object.entries(cob).map(([c, o]) => '<tr><td><b>' + esc(c) + '</b> <small class="muted">' + esc(o.n) + '</small></td><td class="n' + (pct(o) < 90 ? ' neg' : '') + '">' + o.ok + '/' + o.dias + ' (' + pct(o) + '%)</td><td>' + (dias(o.falta) || '—') + '</td></tr>').join('') + '</table>';
   h += '<h3>2. Comando das guarnições</h3>' + (Object.keys(semGrad).length ? '<ul>' + Object.entries(semGrad).map(([c, l]) => '<li><b>' + esc(FN[c].n) + '</b> sem graduado nos dias ' + dias(l) + '</li>').join('') + '</ul>' : '<p>Todas as guarnições com comandante graduado.</p>');
-  h += '<h3>3. Banco de horas (projeção até o dia ' + ND + ')</h3><p><b>Devendo 10h ou mais:</b> ' + (deve.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p><p><b>Com horas a mais:</b> ' + (sobra.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p>' + (carga.length ? '<p><b>Acima do limite de horas:</b> ' + carga.length + ' militar(es).</p>' : '');
+  h += '<h3>3. Banco de horas (projeção até o dia ' + ND + ')</h3><p><b>Devendo mais de 10h:</b> ' + (deve.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p><p><b>Com mais de 10h a mais:</b> ' + (sobra.map((x) => esc(nome(x.p)) + ' ' + fmtBH(x.b)).join(', ') || 'ninguém') + '</p>' + (carga.length ? '<p><b>Acima do limite de horas:</b> ' + carga.length + ' militar(es).</p>' : '');
   h += '<h3>4. Afastamentos (dias no mês)</h3><p>' + (Object.entries(aus).map(([c, n]) => n + ' ' + esc(AUS_NOME[c] || 'afastamento')).join(' · ') || 'Nenhum.') + '</p>';
   h += '<h3>5. Alterações na escala</h3><p>' + lg.length + ' alterações registradas' + (lg.length ? ': ' + Object.entries(porQuem).map(([q, n]) => esc(q) + ' (' + n + ')').join(', ') : '') + '. Cada alteração fica no histórico com autor, data e hora.</p>';
   { const pm = {}; AJ.forEach((a) => { const k = a.motivo; pm[k] = pm[k] || { n: 0, m: 0 }; pm[k].n++; pm[k].m += a.minutos; });
@@ -895,8 +897,8 @@ function textoBanco() {
   const ate = Math.min(ND, bhAte || ND);
   const rk = P.filter((p) => !foraRanking(p) && !Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)).map((p) => ({ p, b: bancoMin(p, ate) }));
   const L = ['*Banco de horas – ' + M.titulo + '*', ate < ND ? '_até o dia ' + ate + '_' : '_projeção até o dia ' + ND + ' com a escala lançada_', ''];
-  L.push('*Com horas a mais:*'); rk.filter((x) => x.b > 60).sort((a, b) => b.b - a.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
-  L.push('', '*Devendo horas (-10h ou mais):*'); rk.filter((x) => x.b <= -600).sort((a, b) => a.b - b.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
+  L.push('*Com mais de 10h a mais:*'); rk.filter((x) => x.b > MARGEM_BH).sort((a, b) => b.b - a.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
+  L.push('', '*Devendo mais de 10h:*'); rk.filter((x) => x.b < -MARGEM_BH).sort((a, b) => a.b - b.b).forEach((x) => L.push(nome(x.p) + ': ' + fmtBH(x.b) + (ate === ND ? ' – ' + dicaFim(x.p).split(' – ')[1] : '')));
   return L.join('\n');
 }
 $('abas').onclick = (e) => { const b = e.target.closest('button[data-aba]'); if (!b) return; aba = b.dataset.aba; fecharFolha(); render(); window.scrollTo({ top: 0 }); };
