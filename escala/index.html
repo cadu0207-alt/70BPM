@@ -461,7 +461,7 @@ function lanesFor(d) {
     const ativo = (d >= (f.desde || 1)) && (!f.dias || f.dias.includes(d));
     if (!ativo && !tem(f.c)) return;
     const t = tt(f.c, d);
-    out.push({ c: f.c, n: f.n, need: ativo ? (f.min || 0) : 0, veic: !!f.veic, h: t ? t[0] + '–' + t[1] + ' · ' + fmtH(hrs(t[0], t[1])) : (f.horas ? fmtH(f.horas) : '') });
+    out.push({ c: f.c, n: f.raia || f.n, need: ativo ? (f.min || 0) : 0, veic: !!f.veic, h: t ? t[0] + '–' + t[1] + ' · ' + fmtH(hrs(t[0], t[1])) : (f.horas ? fmtH(f.horas) : '') });
   });
   if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) out.push({ c: 'OUT', n: 'Outros', need: 0, h: '' });
   return out;
