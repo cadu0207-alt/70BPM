@@ -292,8 +292,12 @@ function apiSupabase() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return { user: null, perfil: null };
       const perfil = chk(await sb.from('perfis').select('*').eq('user_id', session.user.id).maybeSingle());
-      return { user: session.user, perfil };
+      let acessos = [];
+      try { acessos = (chk(await sb.from('escala_acesso').select('escala').eq('user_id', session.user.id)) || []).map((x) => x.escala); } catch (e) { acessos = []; }
+      return { user: session.user, perfil, acessos };
     },
+    async todosAcessos() { return chk(await sb.from('escala_acesso').select('user_id,escala')); },
+    async setAcesso(uid, escala, v) { return chk(await sb.rpc('escala_set_acesso', { p_user: uid, p_escala: escala, p_liberar: v })); },
     onAuth(cb) { sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') setTimeout(() => cb(ev, session), 0); }); }, // setTimeout: não chamar o banco dentro do aviso do supabase-js (trava)
     login() { return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } }); },
     sair() { return sb.auth.signOut(); },
@@ -402,7 +406,7 @@ const equipe = (p, d) => { let e = null; (p.eq || []).forEach((x) => { if (x.des
 const nome = (p) => p.pg + ' ' + p.n;
 // Grupo (base) de cada militar: onde ele fica normalmente. Na hora de cobrir uma função, procura primeiro no
 // grupo dela, depois nos folguistas (coringa) e só então nos outros grupos.
-const GRUPOS = ['RP', 'MP', 'SOU', 'POP', 'Policiamento a pé', 'Motoristas CPU', 'Folguista', 'Administração', 'Aspirantes', 'Outros'];
+const GRUPOS = ['RP', 'MP', 'SOU', 'POP', 'Policiamento a pé', 'Motoristas CPU', 'Folguista', 'Administração', 'Oficiais', 'Sargentos CPU', 'Aspirantes', 'Outros'];
 function grupoTxt(t) {
   if (/^RP\d/i.test(t)) return 'RP'; if (/^MPN?\b/i.test(t)) return 'MP'; if (/Folguista/i.test(t)) return 'Folguista';
   if (/PCS|Administra/i.test(t)) return 'Administração'; if (/SOU/i.test(t)) return 'SOU'; if (/Motorista/i.test(t)) return 'Motoristas CPU';
@@ -443,7 +447,7 @@ function lanesFor(d) {
     const t = tt(f.c, d);
     out.push({ c: f.c, n: f.n, need: ativo ? (f.min || 0) : 0, veic: !!f.veic, h: t ? t[0] + '–' + t[1] + ' · ' + fmtH(hrs(t[0], t[1])) : (f.horas ? fmtH(f.horas) : '') });
   });
-  if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) out.push({ c: 'OUT', n: 'Outros (CPU, TM)', need: 0, h: '' });
+  if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) out.push({ c: 'OUT', n: 'Outros', need: 0, h: '' });
   return out;
 }
 const naRaia = (l, d) => P.filter((p) => laneOf(code(p, d)) === l);
@@ -1245,7 +1249,7 @@ function estadoNoLancamento() {
   LOG.slice(0, i).filter((l) => l.tipo === 'celula').forEach((l) => { const k = l.militar_id + '_' + l.dia; if (l.antes === null || l.antes === undefined) delete st[k]; else st[k] = l.antes; }); // LOG vem do mais novo pro mais velho
   return { st, em: LOG[i] };
 }
-const exp = (c) => c === '-' ? '' : c === 'SAUDE' ? 'AFAST' : (FN[c] && FN[c].exporta) || c; // dado de saúde não sai na exportação (LGPD)
+const exp = (c) => c === '-' ? '' : (c === 'F' && M.config.planilha && M.config.planilha.folgaVazia) ? '' : c === 'SAUDE' ? 'AFAST' : (FN[c] && FN[c].exporta) || c; // dado de saúde não sai na exportação (LGPD)
 function difLista(de) {
   const out = [];
   P.forEach((p) => { for (let d = 1; d <= ND; d++) { const k = p.id + '_' + d, a = de[k] ?? base(p, d), b = code(p, d); if (a !== b) out.push({ d, p, a, b }); } });
@@ -1392,7 +1396,7 @@ function gerarMesSeguinte(opts) {
     if (isFora(code(p, ND))) return; // saiu do pelotão
     const atual = AFAST_TXT.test(equipe(p, ND).txt) ? { ...equipeReal(p) } : equipe(p, ND);
     const e = novaEquipe[p.id] || (atual.f && !slots.includes(atual.f + '|' + atual.e) ? { desde: 1, txt: 'Sem equipe fixa' } : atual), g = gDe(p);
-    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (opts.grupos && opts.grupos[p.id]) novo.grupo = opts.grupos[p.id]; else if (p.grupo) novo.grupo = p.grupo;
+    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (p.npm) novo.npm = p.npm; if (opts.grupos && opts.grupos[p.id]) novo.grupo = opts.grupos[p.id]; else if (p.grupo) novo.grupo = p.grupo;
     let base;
     if (p.g === 'ASP') { base = Array(N).fill('X'); resumo.asp.push(nome(p)); }
     else if (e.f && eqPadrao[e.f + '|' + e.e] && eqPadrao[e.f + '|' + e.e].fn) {
@@ -1418,26 +1422,27 @@ function gerarMesSeguinte(opts) {
   // Cobertura mínima: serviço com efetivo mínimo e sem equipe/ciclo (SOU, POP, PA…) é completado dia a dia com quem é do grupo,
   // depois com folguistas; nunca em dia seguido de serviço e sem passar do limite de horas.
   const ehServ = (c) => funcoes.some((f) => f.c === c);
-  const hDe = (m) => m.base.reduce((t, c) => { const f = funcoes.find((x) => x.c === c); return t + (f && f.ini ? hrs(f.ini, f.fim) : (AUS[c] || 0)); }, 0);
+  const hDe = (m) => m.base.reduce((t, c) => { const f = funcoes.find((x) => x.c === c); return t + (f ? (f.ini ? hrs(f.ini, f.fim) : (f.horas || 0)) : (AUS[c] || 0)); }, 0);
   const mapa = Object.fromEntries(P.map((p) => [p.id, p]));
   let cobertos = 0; const semGente = {};
-  funcoes.filter((f) => f.min > 0 && f.ini && !f.asp && !f.lane).forEach((f) => {
+  funcoes.filter((f) => f.min > 0 && !f.asp && !f.lane).forEach((f) => {
+    const hf = f.ini ? hrs(f.ini, f.fim) : (f.horas || 0);
     const G = grupoFn(f.c);
     for (let d = 1; d <= N; d++) {
       let n = militares.filter((m) => m.base[d - 1] === f.c).length;
       while (n < f.min) {
-        const livre = militares.filter((m) => { const p = mapa[m.id]; if (!p || p.g === 'ASP' || p.g === 'PCS' || m.base[d - 1] !== 'F') return false;
-          if (d > 1 && ehServ(m.base[d - 2])) return false; if (d < N && ehServ(m.base[d])) return false; return hDe(m) + hrs(f.ini, f.fim) <= prm().H + 12; });
-        const gm = (m) => { const g = gDe(mapa[m.id]); return g === G ? 0 : g === 'Folguista' ? 1 : 9; };
+        const livre = militares.filter((m) => { const p = mapa[m.id]; if (!p || p.g === 'ASP' || (p.g === 'PCS' && gDe(p) !== G) || m.base[d - 1] !== 'F') return false;
+          if (d > 1 && ehServ(m.base[d - 2])) return false; if (d < N && ehServ(m.base[d])) return false; return hDe(m) + hf <= prm().H + 12; });
+        const gm = (m) => { const g = gDe(mapa[m.id]); return g === G ? 0 : g === 'Folguista' ? 1 : M.config.todosCobrem ? 2 : 9; }; // na escala do CPU oficiais e aspirantes também tiram 2/3 e 4/1
         const c = livre.filter((m) => gm(m) < 9).sort((a, b) => gm(a) - gm(b) || hDe(a) - hDe(b))[0];
         if (!c) { semGente[f.c] = (semGente[f.c] || 0) + 1; break; }
         c.base[d - 1] = f.c; n++; cobertos++;
       }
     }
   });
-  if (cobertos) resumo.avisos.push(cobertos + ' serviço(s) de SOU/POP/a pé e outros sem equipe fixa distribuídos entre os militares do grupo e folguistas.');
+  if (cobertos) resumo.avisos.push(cobertos + ' serviço(s) sem equipe fixa distribuídos entre os militares do grupo' + (M.config.todosCobrem ? ' (e, faltando, de outros grupos desta escala).' : ' e folguistas.'));
   Object.entries(semGente).forEach(([c, k]) => resumo.avisos.push(c + ': ' + k + ' dia(s) ficaram abaixo do mínimo – faltou gente do grupo descansada.'));
-  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOME_MES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [], saldoDe: M.id, saldoProvisorio: true }, celulas: [], resumo, N };
+  return { id: M.id.replace(/\d{4}-\d{2}$/, ano + '-' + String(mes).padStart(2, '0')), titulo: M.titulo.replace(/–.*$/, '– ' + NOME_MES[mes - 1] + ' de ' + ano), ano, mes, config: { militares, funcoes, horariosDia: {}, prm: { ...prm() }, notas: [], saldoDe: M.id, saldoProvisorio: true, ...(M.config.planilha ? { planilha: M.config.planilha } : {}), ...(M.config.todosCobrem ? { todosCobrem: true } : {}) }, celulas: [], resumo, N };
 }
 
 // ====================================================================================================
@@ -1606,13 +1611,19 @@ $('maB').onclick = async (e) => {
   if (b.dataset.x === 'acc') await acessos();
 };
 let MESES = [], criadoAgora = null;
+const prefixo = (id) => String(id || '').replace(/-\d{4}-\d{2}$/, '');
+const ESCALAS = { '154-1pel': '1º Pel/154ª Cia', cpu: 'CPU / Supervisão / APF' };
+const nomeEscala = (k) => ESCALAS[k] || k;
 async function acessos(msg) {
-  let lst; try { lst = await api.perfis(); } catch (e) { $('maX2').innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; return; }
-  lst.sort((a, b) => (a.is_admin || a.pode_escala) - (b.is_admin || b.pode_escala) || a.nome.localeCompare(b.nome));
-  $('maX2').innerHTML = '<h3 style="margin:14px 0 4px">Acessos à escala</h3>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '<p class="hint">A pessoa entra uma vez com a conta Google nesta página e preenche o cadastro; depois aparece aqui. Liberar a escala não dá acesso à RPPM, e vice-versa.</p>' +
-    lst.map((p) => '<div class="drow"><span><b>' + esc(p.nome) + '</b><br><small class="muted">' + esc(p.cargo) + ' · ' + esc(p.cidade) + (p.aprovado ? ' · RPPM aprovado' : '') + '</small></span>' + (p.is_admin ? '<span class="muted">admin</span>' : '<button class="btn' + (p.pode_escala ? '' : ' pri') + '" data-uid="' + p.user_id + '" data-v="' + (!p.pode_escala) + '">' + (p.pode_escala ? 'Bloquear' : 'Liberar') + '</button>') + '</div>').join('');
+  let lst, ac; try { lst = await api.perfis(); ac = await api.todosAcessos(); } catch (e) { $('maX2').innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; return; }
+  const esc0 = [...new Set([...Object.keys(ESCALAS), ...MESES.map((m) => prefixo(m.id))])];
+  const tem = (uid, k) => ac.some((a) => a.user_id === uid && a.escala === k);
+  lst.sort((a, b) => (b.is_admin - a.is_admin) || (esc0.some((k) => tem(b.user_id, k)) - esc0.some((k) => tem(a.user_id, k))) || a.nome.localeCompare(b.nome));
+  $('maX2').innerHTML = '<h3 style="margin:14px 0 4px">Acessos por escala</h3>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '<p class="hint">Cada escala tem o seu acesso: quem é liberado no 1º Pel não vê a do CPU, e vice-versa. A pessoa entra uma vez com a conta Google e preenche o cadastro; depois aparece aqui. Não dá acesso à RPPM.</p>' +
+    lst.map((p) => '<div class="drow"><span><b>' + esc(p.nome) + '</b><br><small class="muted">' + esc(p.cargo) + ' · ' + esc(p.cidade) + '</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+      (p.is_admin ? '<span class="muted">admin (todas)</span>' : esc0.map((k) => '<button class="btn' + (tem(p.user_id, k) ? ' pri' : '') + '" style="min-height:34px;font-size:13px" data-uid="' + p.user_id + '" data-esc="' + esc(k) + '" data-v="' + !tem(p.user_id, k) + '">' + (tem(p.user_id, k) ? '✓ ' : '+ ') + esc(nomeEscala(k)) + '</button>').join('')) + '</span></div>').join('');
 }
-$('maB').addEventListener('click', async (e) => { const b = e.target.closest('button[data-uid]'); if (!b) return; b.disabled = true; try { await api.setEscala(b.dataset.uid, b.dataset.v === 'true'); await acessos(); } catch (err) { await acessos(err.message || String(err)); } });
+$('maB').addEventListener('click', async (e) => { const b = e.target.closest('button[data-uid]'); if (!b) return; b.disabled = true; try { await api.setAcesso(b.dataset.uid, b.dataset.esc, b.dataset.v === 'true'); await acessos(); } catch (err) { await acessos(err.message || String(err)); } });
 $('maB').addEventListener('change', async (e) => {
   if (e.target.id !== 'impF' || !e.target.files[0]) return;
   try {
@@ -1642,7 +1653,7 @@ async function iniciar0() {
     $('gOk').onclick = async () => { const n = $('gN').value.trim(), c = $('gC').value, ci = $('gCi').value.trim(); if (!n || !ci) { $('gE').textContent = 'Preencha nome e cidade.'; return; } $('gOk').disabled = true; try { await api.cadastrar(S.user.id, n, c, ci); iniciar(); } catch (e) { $('gE').textContent = e.message || String(e); $('gOk').disabled = false; } };
     return;
   }
-  if (!S.perfil.is_admin && !S.perfil.pode_escala) { gate('<p><b>' + esc(S.perfil.nome) + '</b>, seu cadastro está feito. Falta o Chefe da P3 liberar a escala para você.</p><div style="display:flex;gap:8px"><button class="btn pri" onclick="location.reload()">Já liberou? Recarregar</button><button class="btn" id="gOut">Sair</button></div>'); $('gOut').onclick = async () => { await api.sair(); iniciar(); }; return; }
+  if (!S.perfil.is_admin && !(S.acessos || []).length) { gate('<p><b>' + esc(S.perfil.nome) + '</b>, seu cadastro está feito. Falta o Chefe da P3 liberar a escala para você.</p><div style="display:flex;gap:8px"><button class="btn pri" onclick="location.reload()">Já liberou? Recarregar</button><button class="btn" id="gOut">Sair</button></div>'); $('gOut').onclick = async () => { await api.sair(); iniciar(); }; return; }
   await iniciarMeses(new URLSearchParams(location.search).get('mes') || pref.mes);
 }
 async function iniciarMeses(prefId) {
@@ -1652,9 +1663,10 @@ async function iniciarMeses(prefId) {
     const f = $('gImp'); if (f) f.onchange = async () => { try { const o = JSON.parse(await f.files[0].text()); await api.importar(o, false); iniciarMeses(o.id); } catch (e) { toastErro('Importação falhou: ' + (e.message || e)); } };
     return;
   }
-  $('mesSel').innerHTML = ms.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.titulo) + '</option>').join('');
+  const grupos = [...new Set(ms.map((m) => prefixo(m.id)))];
+  $('mesSel').innerHTML = grupos.map((k) => '<optgroup label="' + esc(nomeEscala(k)) + '">' + ms.filter((m) => prefixo(m.id) === k).map((m) => '<option value="' + esc(m.id) + '">' + esc(m.titulo) + '</option>').join('') + '</optgroup>').join('');
   MESES = ms;
-  const hj = new Date(), doMes = ms.find((m) => m.ano === hj.getFullYear() && m.mes === hj.getMonth() + 1);
+  const hj = new Date(), escPref = prefixo(prefId || pref.mes || ''), atual = (m) => m.ano === hj.getFullYear() && m.mes === hj.getMonth() + 1, doMes = ms.find((m) => atual(m) && prefixo(m.id) === escPref) || ms.find(atual);
   const pedido = new URLSearchParams(location.search).get('mes');
   // abre no mês em que estamos (para todos); só outro se pedido no endereço ou acabou de ser criado
   const id = ms.some((m) => m.id === prefId) && (prefId === pedido || prefId === criadoAgora) ? prefId : doMes ? doMes.id : ms.some((m) => m.id === prefId) ? prefId : ms[0].id;
