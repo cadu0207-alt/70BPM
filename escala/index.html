@@ -500,6 +500,7 @@ function alertas() {
       if (l.veic && l.need && n < 2) add('alto', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + (n ? 'só 1 ocupante (' + nome(inl[0]) + ')' : 'nenhum ocupante'), 'cob:' + l.c);
       else if (n < l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' de ' + l.need, 'cob:' + l.c);
       if (l.need && n > l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?', 'exc:' + l.c);
+      inl.forEach((p) => { const c = code(p, d); if (!postoOk(p, c)) add('medio', p, d, 'Dia ' + d + ': ' + nome(p) + ' em ' + c + ' – serviço de ' + postosTxt(c), 'posto:' + p.id + '|' + d); });
       if (f && f.asp && n && !inl.some((p) => p.g === 'ASP')) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem aspirante comandante', 'asp:' + l.c);
       if (f && f.cmt && n && !inl.some(ehGrad)) {
         const sdc = inl.find((p) => ehCmt(p, d, l.c));
@@ -954,8 +955,12 @@ function permutar(a, b) {
 }
 function fecharFolha() { permDe = null; raiaAberta = null; sel = null; $('sheet').hidden = true; document.querySelectorAll('.c.sel').forEach((x) => x.classList.remove('sel')); }
 // motivo curto quando o destino fere uma regra (aparece em vermelho no botão; não impede)
+// serviço restrito a certos postos (ex.: supervisão só capitão; APF tenentes e capitães)
+const postoOk = (p, c) => { const f = FN[c]; return !f || !f.postos || f.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); };
+const postosTxt = (c) => { const f = FN[c]; return f && f.postos ? (f.postosTxt || f.postos.join(', ')) : ''; };
 function podeSer(p, d, c) {
   const pr = prm(), f = FN[c]; if (!f) return true;
+  if (!postoOk(p, c)) return 'serviço de ' + postosTxt(c);
   const atual = code(p, d), b = base(p, d);
   if (isAus(atual) || isAus(b)) return 'afastado (' + (isAus(atual) ? atual : b) + ')';
   const t = tt(c, d);
@@ -1419,6 +1424,11 @@ function gerarMesSeguinte(opts) {
     novo.base = base; militares.push(novo);
   });
   const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
+  // Posto: quem herdou do ciclo um serviço que não é do seu posto (ex.: tenente na supervisão) passa para o serviço da mesma raia que pode tirar (APF) ou folga
+  { const okP = (x, p) => !x.postos || x.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); let trocados = 0;
+    militares.forEach((m) => { const p = P.find((x) => x.id === m.id); if (!p) return; m.base = m.base.map((c) => { const fx = funcoes.find((x) => x.c === c); if (!fx || okP(fx, p)) return c;
+      const raiz = fx.lane || fx.c, alt = funcoes.find((x) => (x.c === raiz || x.lane === raiz) && x.c !== c && okP(x, p)); trocados++; return alt ? alt.c : 'F'; }); });
+    if (trocados) resumo.avisos.push(trocados + ' dia(s) ajustados ao posto (ex.: supervisão só para capitão).'); }
   // Cobertura mínima: serviço com efetivo mínimo e sem equipe/ciclo (SOU, POP, PA…) é completado dia a dia com quem é do grupo,
   // depois com folguistas; nunca em dia seguido de serviço e sem passar do limite de horas.
   const ehServ = (c) => funcoes.some((f) => f.c === c);
@@ -1428,15 +1438,18 @@ function gerarMesSeguinte(opts) {
   funcoes.filter((f) => f.min > 0 && !f.asp && !f.lane).forEach((f) => {
     const hf = f.ini ? hrs(f.ini, f.fim) : (f.horas || 0);
     const G = grupoFn(f.c);
+    // serviços que entram na mesma raia (ex.: APF na raia da Supervisão): servem de alternativa para quem não tem o posto do principal
+    const alts = [f, ...funcoes.filter((x) => x.lane === f.c)], okPosto = (x, p) => !x.postos || x.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg));
+    const altDe = (p) => alts.find((x) => okPosto(x, p));
     for (let d = 1; d <= N; d++) {
-      let n = militares.filter((m) => m.base[d - 1] === f.c).length;
+      let n = militares.filter((m) => alts.some((x) => x.c === m.base[d - 1])).length;
       while (n < f.min) {
-        const livre = militares.filter((m) => { const p = mapa[m.id]; if (!p || p.g === 'ASP' || (p.g === 'PCS' && gDe(p) !== G) || m.base[d - 1] !== 'F') return false;
+        const livre = militares.filter((m) => { const p = mapa[m.id]; if (!p || p.g === 'ASP' || (p.g === 'PCS' && gDe(p) !== G && !M.config.todosCobrem) || m.base[d - 1] !== 'F' || !altDe(p)) return false;
           if (d > 1 && ehServ(m.base[d - 2])) return false; if (d < N && ehServ(m.base[d])) return false; return hDe(m) + hf <= prm().H + 12; });
         const gm = (m) => { const g = gDe(mapa[m.id]); return g === G ? 0 : g === 'Folguista' ? 1 : M.config.todosCobrem ? 2 : 9; }; // na escala do CPU oficiais e aspirantes também tiram 2/3 e 4/1
-        const c = livre.filter((m) => gm(m) < 9).sort((a, b) => gm(a) - gm(b) || hDe(a) - hDe(b))[0];
+        const c = livre.filter((m) => gm(m) < 9).sort((a, b) => (altDe(mapa[a.id]) !== f) - (altDe(mapa[b.id]) !== f) || gm(a) - gm(b) || hDe(a) - hDe(b))[0];
         if (!c) { semGente[f.c] = (semGente[f.c] || 0) + 1; break; }
-        c.base[d - 1] = f.c; n++; cobertos++;
+        c.base[d - 1] = altDe(mapa[c.id]).c; n++; cobertos++;
       }
     }
   });
