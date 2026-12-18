@@ -45,6 +45,14 @@ header .in{max-width:1280px;margin:0 auto}
 .who{font-size:13px}
 .who button{border:0;background:#ffffffb3;color:var(--navy);border-radius:8px;min-height:34px;padding:0 10px;margin-left:4px}
 .sync{font-size:13px;margin:4px 0 8px}
+.dnav{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+.dnav button{flex:none;width:52px;height:48px;border:0;border-radius:12px;background:#ffffffe6;color:var(--navy);font-size:30px;line-height:1;font-weight:700;cursor:pointer}
+.dnav button:active{transform:scale(.95)}
+.dnav button.vira{background:#ffd76a}
+#dTit{flex:1;text-align:center;color:#fff;line-height:1.15}
+#dTit b{display:block;font-size:22px;letter-spacing:.3px}
+#dTit span{font-size:14px;opacity:.9}
+#dTit em{font-style:normal;background:#ffd76a;color:#1d2b44;border-radius:8px;padding:0 6px;margin-left:6px;font-size:12px;font-weight:700}
 .days{position:relative;display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scroll-snap-type:x proximity}
 .days button{flex:none;scroll-snap-align:start;border:0;border-radius:10px;background:#ffffffcc;color:var(--navy);min-width:50px;min-height:50px;padding:3px 5px;font-size:12px;line-height:1.1;position:relative}
 .days button b{display:block;font-size:18px}
@@ -197,6 +205,7 @@ dialog .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1
   </div>
   <div class="sync" id="sync"></div>
   <div class="tabs abas" id="abas"><button data-aba="escala" class="on">Escala</button><button data-aba="banco">Banco de horas</button><button data-aba="hist">Histórico e análise</button></div>
+  <div class="dnav" id="dnav"><button type="button" id="dPrev" aria-label="Dia anterior">‹</button><div id="dTit" aria-live="polite"></div><button type="button" id="dNext" aria-label="Próximo dia">›</button></div>
   <div class="days" id="days" aria-label="Dias do mês"></div>
   <div class="figs" id="figs"></div>
 </div></header>
@@ -349,6 +358,7 @@ const hrs = (a, b) => dur(a, b) + noturno(a, b) / 360; // +10 min por hora entre
 const fmtH = (h) => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
 const NOME_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const DSEM_LONGO = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
 // ====================================================================================================
 // Estado
@@ -374,7 +384,8 @@ function montar() {
   ND = new Date(M.ano, M.mes, 0).getDate();
   const hoje = new Date();
   const mesAtual = hoje.getFullYear() === M.ano && hoje.getMonth() + 1 === M.mes;
-  if (!day || day > ND) day = mesAtual ? hoje.getDate() : 1;
+  if (day === -1) day = ND; // veio do dia 1 do mês seguinte pela seta ←
+  else if (!day || day > ND) day = mesAtual ? hoje.getDate() : 1;
   const a = pref['A_' + M.id];
   prmA = a ? Math.min(Math.max(1, a), ND) : (mesAtual ? hoje.getDate() : 1);
 }
@@ -645,6 +656,13 @@ function render() {
   AL = alertas(); CR = {}; VEIC().forEach((l) => { CR[l] = crew(l, day); });
   const VA = visiveis(AL);
   $('ttl').textContent = M.titulo;
+  { const hj = new Date(), ehHoje = hj.getFullYear() === M.ano && hj.getMonth() + 1 === M.mes && hj.getDate() === day;
+    const dt = new Date(M.ano, M.mes - 1, day), nm = NOME_MES[M.mes - 1];
+    $('dTit').innerHTML = '<b>' + nm[0].toUpperCase() + nm.slice(1) + ' ' + M.ano + '</b><span>' + DSEM_LONGO[dt.getDay()] + ', ' + day + (ehHoje ? '<em>hoje</em>' : '') + '</span>';
+    const ant = vizinho(-1), prox = vizinho(1);
+    $('dPrev').classList.toggle('vira', day === 1); $('dNext').classList.toggle('vira', day === ND);
+    $('dPrev').title = day > 1 ? 'Dia ' + (day - 1) : ant ? 'Ir para ' + ant.titulo : 'Não há mês anterior desta escala';
+    $('dNext').title = day < ND ? 'Dia ' + (day + 1) : prox ? 'Ir para ' + prox.titulo : 'O mês seguinte ainda não foi criado'; }
   $('days').innerHTML = Array.from({ length: ND }, (_, i) => {
     const d = i + 1, low = AL.some((a) => a.d === d && a.v === 'alto');
     return '<button class="' + (d === day ? 'on ' : '') + (low ? 'low ' : '') + (d < prmA ? 'past' : '') + '" data-d="' + d + '" title="' + (low ? 'Há viatura/turno faltando gente' : '') + '"><b>' + d + '</b>' + dsem(d) + '</button>';
@@ -657,7 +675,7 @@ function render() {
   const emServ = P.filter((p) => isOp(code(p, day))).length;
   $('figs').innerHTML = '<span><b>' + dsem(day) + ' ' + day + '</b></span><span><b>' + emServ + '</b>em serviço</span><span><b>' + (by.DISP || []).length + '</b>de folga</span><span><b>' + (by.AUS || []).length + '</b>afastados</span><span><b style="color:' + (faltam.length ? 'var(--bad)' : 'inherit') + '">' + faltam.length + '</b>' + (faltam.length ? 'funções faltando gente: ' + esc(faltam.map((l) => l.c).join(', ')) : 'funções faltando gente') + '</span>';
   const cnt = (v) => VA.filter((a) => a.v === v).length;
-  $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + cnt('carga') + ' de carga, ' + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos';
+  $('vsum').innerHTML = 'Verificações a partir do dia ' + prmA + ' · <b>' + cnt('alto') + '</b> graves, ' + (modoCPU() ? '' : cnt('carga') + ' de carga, ') + cnt('medio') + ' de atenção, ' + cnt('info') + ' informativos';
   const GT = { alto: 'Graves – viatura sem 2, militar afastado escalado', carga: 'Carga horária do mês', medio: 'Atenção', info: 'Informativos' };
   let lastV = '';
   $('vl').innerHTML = VA.map((a, i) => (a.v !== lastV ? (lastV = a.v, '<li class="gh">' + GT[a.v] + '</li>') : '') + '<li class="' + a.v + '" data-i="' + i + '">' + esc(a.t) + '</li>').join('') || '<li>Nenhum alerta.</li>';
@@ -688,7 +706,7 @@ function render() {
   $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
   if (modoCPU() && aba === 'banco') aba = 'escala';
   $('abas').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.aba === aba); if (b.dataset.aba === 'banco') b.hidden = modoCPU(); });
-  $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('abaHist').hidden = aba !== 'hist'; $('days').hidden = $('figs').hidden = aba !== 'escala';
+  $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('abaHist').hidden = aba !== 'hist'; $('days').hidden = $('figs').hidden = $('dnav').hidden = aba !== 'escala';
   if (aba === 'banco') renderBanco();
   if (aba === 'hist') renderHist();
   mostraSync();
@@ -1116,6 +1134,26 @@ $('dmX').onclick = () => $('dMil').close();
 // ====================================================================================================
 // Eventos do quadro
 // ====================================================================================================
+// setas: passam os dias; no fim do mês viram para o mês seguinte da mesma escala (e no começo, para o anterior)
+function vizinho(dir) {
+  const a = M.ano * 12 + (M.mes - 1) + dir, id = prefixo(M.id) + '-' + Math.floor(a / 12) + '-' + String((a % 12) + 1).padStart(2, '0');
+  return MESES.find((m) => m.id === id) || null;
+}
+function passarDia(dir) {
+  if (!M) return;
+  const nd = day + dir;
+  if (nd >= 1 && nd <= ND) { day = nd; foco = null; fecharFolha(); render(); return; }
+  const v = vizinho(dir), nm = NOME_MES[(M.mes - 1 + dir + 12) % 12];
+  if (!v) { toastInfo(dir > 0 ? 'A escala de ' + nm + ' ainda não foi criada. Use "Criar escala do próximo mês" em Mais ações.' : 'Não há escala de ' + nm + ' no sistema.'); return; }
+  day = dir > 0 ? 1 : -1; foco = null; fecharFolha(); criadoAgora = v.id; $('mesSel').value = v.id; carregarMes(v.id);
+}
+$('dPrev').onclick = () => passarDia(-1);
+$('dNext').onclick = () => passarDia(1);
+document.addEventListener('keydown', (e) => {
+  if (aba !== 'escala' || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); passarDia(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); passarDia(1); }
+});
 $('days').onclick = (e) => { const b = e.target.closest('button'); if (b) { day = +b.dataset.d; foco = null; fecharFolha(); render(); } };
 $('mt').onclick = (e) => {
   const nm = e.target.closest('td.nm'); if (nm) { abrirMilitar(+nm.dataset.p); return; }
