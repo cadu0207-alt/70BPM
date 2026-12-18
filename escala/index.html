@@ -476,6 +476,11 @@ function alertas() {
   const add = (v, p, d, t, r) => A.push({ v, p, d, t, k: (r || v) + '|' + (p ? p.id : '') + '|' + d });
   P.forEach((p) => {
     const [s, h] = stats(p), nm = nome(p);
+    if (modoCPU()) {
+      for (let d = 1; d < ND; d++) { const a = code(p, d), b = code(p, d + 1); if (svcCPU(a) && svcCPU(b)) add('alto', p, d + 1, nm + ': dois dias seguidos – ' + a + ' no dia ' + d + ' e ' + b + ' no dia ' + (d + 1), 'seg2'); }
+      for (let d = 1; d <= ND; d++) { const c = code(p, d); if (isAus(base(p, d)) && !isAus(c) && !isOff(c)) add('alto', p, d, nm + ': escalado em ' + c + ' no dia ' + d + ', mas está de ' + AUS_NOME[base(p, d)] + ' (' + base(p, d) + ')', 'aus'); }
+      return;
+    }
     if (h > pr.H) add('carga', p, 0, nm + ': ' + fmtH(h) + ' no mês, acima de ' + pr.H + 'h', 'carga');
     let rs = 0, rf = 0;
     for (let d = 1; d <= ND + 1; d++) {
@@ -504,8 +509,8 @@ function alertas() {
     lanesFor(d).forEach((l) => {
       const f = FN[l.c], inl = naRaia(l.c, d), n = inl.length;
       if (l.veic && l.need && n < 2) add('alto', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + (n ? 'só 1 ocupante (' + nome(inl[0]) + ')' : 'nenhum ocupante'), 'cob:' + l.c);
-      else if (n < l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' de ' + l.need, 'cob:' + l.c);
-      if (l.need && n > l.need) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?', 'exc:' + l.c);
+      else if (n < l.need) add(modoCPU() ? 'alto' : 'medio', null, d, 'Dia ' + d + ': ' + (modoCPU() && !n ? 'sem ' + l.n + ' escalado' : l.n + ' com ' + n + ' de ' + l.need), 'cob:' + l.c);
+      if (l.need && n > l.need && !modoCPU()) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' com ' + n + ' militares (mínimo ' + l.need + ') – sobrando alguém?', 'exc:' + l.c);
       inl.forEach((p) => { const c = code(p, d); if (!postoOk(p, c)) add('medio', p, d, 'Dia ' + d + ': ' + nome(p) + ' em ' + c + ' – serviço de ' + postosTxt(c), 'posto:' + p.id + '|' + d); });
       if (f && f.asp && n && !inl.some((p) => p.g === 'ASP')) add('medio', null, d, 'Dia ' + d + ': ' + l.n + ' sem aspirante comandante', 'asp:' + l.c);
       if (f && f.cmt && n && !inl.some(ehGrad)) {
@@ -619,7 +624,7 @@ function card(p, lk) {
   if (isAus(c)) tag += '<em class="aus">' + esc(c) + '</em>';
   else if (lk === 'OUT' || c === 'F/P' || c === 'ADMQ' || c === 'X') tag += '<em>' + esc(c === 'ADMQ' ? '½' : c === 'X' ? 'Asp' : c) + '</em>';
   if (p.aviso && day >= p.aviso.desde && isOp(c)) tag += '<em>a confirmar</em>';
-  return '<button type="button" class="c' + (mudou(p, day) ? ' chg' : '') + (sel === p.id ? ' sel' : '') + (foco === p.id ? ' foco' : '') + '" draggable="true" data-id="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + tag + (na ? '<span class="w">⚠ ' + na + '</span>' : '') + '<span>' + esc(e.txt) + ' · ' + s + ' serv. · ' + fmtH(h) + '</span></button>';
+  return '<button type="button" class="c' + (mudou(p, day) ? ' chg' : '') + (sel === p.id ? ' sel' : '') + (foco === p.id ? ' foco' : '') + '" draggable="true" data-id="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + tag + (na ? '<span class="w">⚠ ' + na + '</span>' : '') + '<span>' + esc(e.txt) + ' · ' + s + ' serv.' + (modoCPU() ? '' : ' · ' + fmtH(h)) + '</span></button>';
 }
 function lane(k, t, need, list, vazio, hr, colapsa) {
   const n = list.length; let cls = '', lab = n + '';
@@ -662,12 +667,12 @@ function render() {
   $('pool').innerHTML = lane('DISP', 'Disponíveis – folga', 0, by.DISP || [], 'Ninguém de folga', '', true) + lane('AUS', 'Afastados', 0, by.AUS || [], 'Ninguém afastado', '', true);
   $('lanes').innerHTML = lanes.map((l) => lane(l.c, l.n, l.need, by[l.c] || [], '', l.h)).join('');
   // mês
-  let t = '<tr><th>Militar</th><th>Serv.</th><th>Horas</th><th>⚠</th>' + Array.from({ length: ND }, (_, i) => '<th class="' + (i + 1 === day ? 'on' : '') + '">' + (i + 1) + '<br>' + dsem(i + 1) + '</th>').join('') + '</tr>';
+  let t = '<tr><th>Militar</th><th>Serv.</th>' + (modoCPU() ? '' : '<th>Horas</th>') + '<th>⚠</th>' + Array.from({ length: ND }, (_, i) => '<th class="' + (i + 1 === day ? 'on' : '') + '">' + (i + 1) + '<br>' + dsem(i + 1) + '</th>').join('') + '</tr>';
   const ruim = new Set(AL.filter((a) => a.p && a.d && (a.v === 'alto' || a.v === 'medio')).map((a) => a.p.id + '_' + a.d));
   P.forEach((p) => {
     if (Array.from({ length: ND }, (_, i) => code(p, i + 1)).every(isFora)) return;
     const [s, h] = stats(p), na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
-    t += '<tr><td class="nm" data-p="' + p.id + '">' + esc(nome(p)) + '</td><td>' + s + '</td><td class="' + (h > pr.H ? 'over' : '') + '">' + fmtH(h) + '</td><td>' + (na || '') + '</td>';
+    t += '<tr><td class="nm" data-p="' + p.id + '">' + esc(nome(p)) + '</td><td>' + s + '</td>' + (modoCPU() ? '' : '<td class="' + (h > pr.H ? 'over' : '') + '">' + fmtH(h) + '</td>') + '<td>' + (na || '') + '</td>';
     for (let d = 1; d <= ND; d++) {
       const c = code(p, d);
       t += '<td class="k ' + (mudou(p, d) ? 'chg ' : '') + (d === day ? 'on ' : '') + (ruim.has(p.id + '_' + d) ? 'bad ' : '') + (isFora(c) ? 'fora' : isAus(c) ? 'aus' : isOp(c) ? '' : 'of') + '" data-p="' + p.id + '" data-d="' + d + '">' + esc(c === 'F' ? '·' : c === 'X' ? '–' : c === '-' ? '' : c) + '</td>';
@@ -681,7 +686,8 @@ function render() {
   const pmx = proxMes(), idProx = M.id.replace(/\d{4}-\d{2}$/, pmx.ano + '-' + String(pmx.mes).padStart(2, '0'));
   $('bNovo').textContent = MESES.some((m) => m.id === idProx) ? 'Abrir ' + pmx.nome + ' (já criado)' : 'Criar escala de ' + pmx.nome;
   $('bNovo').dataset.abrir = MESES.some((m) => m.id === idProx) ? idProx : '';
-  $('abas').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.aba === aba));
+  if (modoCPU() && aba === 'banco') aba = 'escala';
+  $('abas').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.aba === aba); if (b.dataset.aba === 'banco') b.hidden = modoCPU(); });
   $('abaEscala').hidden = $('abaMes').hidden = aba !== 'escala'; $('abaBanco').hidden = aba !== 'banco'; $('abaHist').hidden = aba !== 'hist'; $('days').hidden = $('figs').hidden = aba !== 'escala';
   if (aba === 'banco') renderBanco();
   if (aba === 'hist') renderHist();
@@ -967,6 +973,10 @@ const fmtBR = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
 const feriasDe = (p, iso) => p && p.npm ? FER.find((f) => f.npm === p.npm && f.inicio <= iso && iso <= f.bloqueio_ate) : null;
 const feriasDia = (p, d) => feriasDe(p, dataIso(d));
 const txtFerias = (f) => 'férias pelo plano (' + fmtBR(f.inicio) + ' a ' + fmtBR(f.fim) + ', volta ' + fmtBR(f.retorno) + ')';
+// Escala de CPU: não é escala fixa – folga e carga horária não importam (as horas contam, mas não aparecem).
+// O que importa: turno sem CPU e militar escalado em dois dias seguidos.
+const modoCPU = () => !!(M && (M.config.modo === 'cpu' || /^cpu-/.test(M.id)));
+const svcCPU = (c) => !!(FN[c] && FN[c].op && !FN[c].oculta && FN[c].lane !== 'OUT');
 // serviço restrito a certos postos (ex.: supervisão só capitão; APF tenentes e capitães)
 const postoOk = (p, c) => { const f = FN[c]; return !f || !f.postos || f.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); };
 const postosTxt = (c) => { const f = FN[c]; return f && f.postos ? (f.postosTxt || f.postos.join(', ')) : ''; };
@@ -983,6 +993,11 @@ function podeSer(p, d, c) {
     const livres = (x) => FN[x] && FN[x].livre && f.livre;
     if (tp && FN[pc] && !livres(pc)) { const g = (1440 + mins(t[0]) - span(tp[0], tp[1])[1]) / 60; if (g < pr.D) return 'descanso ' + fmtH(Math.max(0, g)) + ' após ' + pc; }
     if (tn && FN[nc] && !livres(nc)) { const g = (1440 + mins(tn[0]) - span(t[0], t[1])[1]) / 60; if (g < pr.D) return 'descanso ' + fmtH(Math.max(0, g)) + ' antes de ' + nc; }
+  }
+  if (modoCPU()) {
+    if (!svcCPU(c)) return true;
+    const viz = [d - 1, d + 1].filter((x) => x >= 1 && x <= ND && svcCPU(code(p, x)));
+    return viz.length ? 'dia seguido (' + viz.map((x) => code(p, x) + ' no dia ' + x).join(' e ') + ')' : true;
   }
   const h = stats(p)[1] - horas(p, atual, d) + horas(p, c, d);
   if (h > pr.H && horas(p, c, d) > horas(p, atual, d)) return 'passa de ' + pr.H + 'h (' + fmtH(h) + ')';
@@ -1030,7 +1045,7 @@ function abrirMilitar(pid) {
   const ops = (d) => { const cur = code(p, d); const l = todosCodigos(); if (p.g === 'ASP') l.push('X'); if (!l.includes(cur)) l.push(cur); return l.map((c) => '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); };
   const teams = [...new Set(P.flatMap((x) => (x.eq || []).map((e) => e.txt)))].sort();
   const avRecente = ultimoAviso && Date.now() - ultimoAviso.em < 20000 && ultimoAviso.pid === pid;
-  let html = '<div id="dmAv"' + (avRecente ? '>' + htmlAviso(ultimoAviso, true) : ' hidden>') + '</div><h2>' + esc(nome(p)) + '</h2><p class="hint">' + s + ' serviços · ' + fmtH(h) + ' no mês' + (h > prm().H ? ' – <b style="color:var(--bad)">acima de ' + prm().H + 'h</b>' : '') + (dicaFim(p) ? '<br><b>Banco de horas:</b> ' + esc(dicaFim(p)) : '') + '</p>';
+  let html = '<div id="dmAv"' + (avRecente ? '>' + htmlAviso(ultimoAviso, true) : ' hidden>') + '</div><h2>' + esc(nome(p)) + '</h2><p class="hint">' + s + ' serviços' + (modoCPU() ? '</p>' : ' · ' + fmtH(h) + ' no mês' + (h > prm().H ? ' – <b style="color:var(--bad)">acima de ' + prm().H + 'h</b>' : '') + (dicaFim(p) ? '<br><b>Banco de horas:</b> ' + esc(dicaFim(p)) : '') + '</p>');
   html += '<div class="mrow">' + Array.from({ length: ND }, (_, i) => '<label>' + (i + 1) + ' ' + dsem(i + 1) + '<select data-d="' + (i + 1) + '" class="' + (mudou(p, i + 1) ? 'chg' : '') + '">' + ops(i + 1) + '</select></label>').join('') + '</div>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Vários dias de uma vez</h3><div class="two"><label>Do dia<input id="mvA" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Até o dia<input id="mvB" type="number" min="1" max="' + ND + '" value="' + ND + '"></label></div><label>Código<select id="mvC">' + [...todosCodigos(), ...(p.g === 'ASP' ? ['X'] : [])].map((c) => '<option value="' + esc(c) + '">' + esc(c) + ' – ' + esc(descCode(c)) + '</option>').join('') + '</select></label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="mvF" type="checkbox" style="width:22px;height:22px"> Só nos dias de serviço (mantém as folgas)</label><button class="btn" id="mvOk">Aplicar nos dias</button><p class="hint">Ex.: férias do dia 20 ao 31 (FE), ou licença só nos dias em que ele estava escalado.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Grupo (base)</h3><label>Onde ele fica normalmente<select id="meG">' + GRUPOS.map((g) => '<option' + (g === grupoDe(p) ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label><p class="hint">Ao faltar gente numa função, a sugestão procura primeiro no grupo dela, depois nos folguistas (coringa) e só então nos outros.</p>';
