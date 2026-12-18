@@ -839,7 +839,7 @@
       25,
       27
     ],
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "reds_mes": [
       3,
       5,
@@ -1719,7 +1719,7 @@
       30,
       33
     ],
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "reds_mes": [
       1,
       1,
@@ -2599,7 +2599,7 @@
       61,
       66
     ],
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "reds_mes": [
       5,
       5,
@@ -3627,7 +3627,7 @@
       215,
       235
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "furto": {
     "meses": [
@@ -4469,7 +4469,7 @@
       151,
       165
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "furto_causa": [
     [
@@ -4681,7 +4681,7 @@
           30,
           28,
           30,
-          16
+          17
         ],
         "meta_mes": [
           17,
@@ -4709,7 +4709,7 @@
           244,
           272,
           302,
-          318
+          319
         ],
         "meta_acum": [
           17,
@@ -4740,7 +4740,7 @@
           30,
           30,
           30,
-          16
+          17
         ],
         "meta_mes": [
           16,
@@ -4768,7 +4768,7 @@
           241,
           271,
           301,
-          317
+          318
         ],
         "meta_acum": [
           16,
@@ -4799,7 +4799,7 @@
           30,
           30,
           30,
-          14
+          15
         ],
         "meta_mes": [
           17,
@@ -4827,7 +4827,7 @@
           244,
           274,
           304,
-          318
+          319
         ],
         "meta_acum": [
           17,
@@ -4976,7 +4976,7 @@
           32,
           32,
           32,
-          31
+          30
         ],
         "meta_mes": [
           18,
@@ -5004,7 +5004,7 @@
           264,
           296,
           328,
-          359
+          358
         ],
         "meta_acum": [
           18,
@@ -5094,7 +5094,7 @@
           31,
           33,
           31,
-          24
+          25
         ],
         "meta_mes": [
           40,
@@ -5122,7 +5122,7 @@
           305,
           338,
           369,
-          393
+          394
         ],
         "meta_acum": [
           40,
@@ -5212,7 +5212,7 @@
           30,
           27,
           30,
-          16
+          17
         ],
         "meta_mes": [
           17,
@@ -5240,7 +5240,7 @@
           243,
           270,
           300,
-          316
+          317
         ],
         "meta_acum": [
           17,
@@ -5271,7 +5271,7 @@
           30,
           30,
           30,
-          23
+          24
         ],
         "meta_mes": [
           15,
@@ -5299,7 +5299,7 @@
           242,
           272,
           302,
-          325
+          326
         ],
         "meta_acum": [
           15,
@@ -5329,7 +5329,7 @@
       441,
       425,
       446,
-      251
+      256
     ],
     "total_meta_mes": [
       478,
@@ -5357,7 +5357,7 @@
       4139,
       4564,
       5010,
-      5261
+      5266
     ],
     "total_meta_acum": [
       478,
@@ -5373,12 +5373,12 @@
       4966,
       5399
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "pog_bairros": [
     [
       "CENTRO",
-      2155
+      2159
     ],
     [
       "(sem bairro)",
@@ -5402,7 +5402,7 @@
     ],
     [
       "NOVO HORIZONTE",
-      96
+      97
     ],
     [
       "GREBETHANIA",
@@ -5444,7 +5444,7 @@
   "pog_natureza": [
     [
       "OPERACAO PRESENCA",
-      2536
+      2540
     ],
     [
       "OPERACAO DE BATIDA POLICIAL",
@@ -5456,7 +5456,7 @@
     ],
     [
       "OPERACAO DE INCURSAO EM ZONA QUENTE DE CRIMINALIDADE",
-      360
+      361
     ],
     [
       "CUMPRIMENTO DE BUSCA E APREENSAO DE OBJETOS, PES ..",
@@ -6088,7 +6088,7 @@
             5,
             5,
             5,
-            3
+            4
           ],
           "meta_mes": [
             3,
@@ -6116,7 +6116,7 @@
             47,
             52,
             57,
-            60
+            61
           ],
           "meta_acum": [
             3,
@@ -6264,7 +6264,7 @@
         39,
         41,
         38,
-        20
+        21
       ],
       "total_meta_mes": [
         19,
@@ -6292,7 +6292,7 @@
         355,
         396,
         434,
-        454
+        455
       ],
       "total_meta_acum": [
         19,
@@ -6308,7 +6308,7 @@
         435,
         474
       ],
-      "atualizado_em": "2026-12-16"
+      "atualizado_em": "2026-12-17"
     },
     "y07012": {
       "meses": [
@@ -6930,7 +6930,7 @@
             0,
             0,
             1,
-            1
+            2
           ],
           "meta_mes": [
             0,
@@ -6958,7 +6958,7 @@
             14,
             14,
             15,
-            16
+            17
           ],
           "meta_acum": [
             0,
@@ -7106,7 +7106,7 @@
         15,
         11,
         11,
-        6
+        7
       ],
       "total_meta_mes": [
         8,
@@ -7134,7 +7134,7 @@
         115,
         126,
         137,
-        143
+        144
       ],
       "total_meta_acum": [
         8,
@@ -7150,7 +7150,7 @@
         129,
         140
       ],
-      "atualizado_em": "2026-12-16"
+      "atualizado_em": "2026-12-17"
     },
     "y07014": {
       "meses": [
@@ -7772,7 +7772,7 @@
             5,
             2,
             4,
-            2
+            3
           ],
           "meta_mes": [
             7,
@@ -7800,7 +7800,7 @@
             33,
             35,
             39,
-            41
+            42
           ],
           "meta_acum": [
             7,
@@ -7948,7 +7948,7 @@
         33,
         29,
         25,
-        10
+        11
       ],
       "total_meta_mes": [
         35,
@@ -7976,7 +7976,7 @@
         284,
         313,
         338,
-        348
+        349
       ],
       "total_meta_acum": [
         35,
@@ -7992,7 +7992,7 @@
         322,
         349
       ],
-      "atualizado_em": "2026-12-16"
+      "atualizado_em": "2026-12-17"
     }
   },
   "idob": {
@@ -8140,7 +8140,7 @@
           72,
           77,
           61,
-          33
+          36
         ],
         "mv_mes": [
           0,
@@ -8196,7 +8196,7 @@
           387,
           464,
           525,
-          558
+          561
         ],
         "mv_acum": [
           0,
@@ -9175,7 +9175,7 @@
           16,
           9,
           10,
-          3
+          4
         ],
         "mv_mes": [
           0,
@@ -9231,7 +9231,7 @@
           189,
           198,
           208,
-          211
+          212
         ],
         "mv_acum": [
           0,
@@ -9519,7 +9519,7 @@
       248,
       233,
       262,
-      96
+      100
     ],
     "total_qtdeop_acum": [
       167,
@@ -9533,7 +9533,7 @@
       2014,
       2247,
       2509,
-      2605
+      2609
     ],
     "total_mv_acum": [
       0,
@@ -9619,7 +9619,7 @@
       0,
       0
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "padesc": {
     "meses": [
@@ -9710,7 +9710,7 @@
           84,
           78,
           72,
-          33
+          34
         ],
         "meta_mes": [
           0,
@@ -9738,7 +9738,7 @@
           440,
           518,
           590,
-          623
+          624
         ],
         "meta_acum": [
           0,
@@ -9769,7 +9769,7 @@
           32,
           30,
           32,
-          19
+          21
         ],
         "meta_mes": [
           0,
@@ -9797,7 +9797,7 @@
           209,
           239,
           271,
-          290
+          292
         ],
         "meta_acum": [
           0,
@@ -9828,7 +9828,7 @@
           27,
           24,
           35,
-          17
+          18
         ],
         "meta_mes": [
           0,
@@ -9856,7 +9856,7 @@
           186,
           210,
           245,
-          262
+          263
         ],
         "meta_acum": [
           0,
@@ -9887,7 +9887,7 @@
           40,
           38,
           36,
-          18
+          19
         ],
         "meta_mes": [
           0,
@@ -9915,7 +9915,7 @@
           266,
           304,
           340,
-          358
+          359
         ],
         "meta_acum": [
           0,
@@ -10123,7 +10123,7 @@
           45,
           49,
           51,
-          29
+          32
         ],
         "meta_mes": [
           0,
@@ -10151,7 +10151,7 @@
           271,
           320,
           371,
-          400
+          403
         ],
         "meta_acum": [
           0,
@@ -10182,7 +10182,7 @@
           50,
           27,
           35,
-          22
+          23
         ],
         "meta_mes": [
           0,
@@ -10210,7 +10210,7 @@
           228,
           255,
           290,
-          312
+          313
         ],
         "meta_acum": [
           0,
@@ -10300,7 +10300,7 @@
           36,
           27,
           32,
-          21
+          23
         ],
         "meta_mes": [
           0,
@@ -10328,7 +10328,7 @@
           221,
           248,
           280,
-          301
+          303
         ],
         "meta_acum": [
           0,
@@ -10359,7 +10359,7 @@
           34,
           32,
           28,
-          18
+          19
         ],
         "meta_mes": [
           0,
@@ -10387,7 +10387,7 @@
           269,
           301,
           329,
-          347
+          348
         ],
         "meta_acum": [
           0,
@@ -10417,7 +10417,7 @@
       536,
       481,
       483,
-      235
+      247
     ],
     "total_meta_mes": [
       0,
@@ -10445,7 +10445,7 @@
       3052,
       3533,
       4016,
-      4251
+      4263
     ],
     "total_meta_acum": [
       0,
@@ -10461,7 +10461,7 @@
       3488,
       3924
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "itvd": {
     "meses": [
@@ -11303,7 +11303,7 @@
       7,
       7
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "cavaloaco": {
     "municipios": [
@@ -11380,7 +11380,7 @@
           77,
           77,
           53,
-          33
+          36
         ],
         "meta_mes": [
           15,
@@ -11408,7 +11408,7 @@
           368,
           445,
           498,
-          531
+          534
         ],
         "meta_acum": [
           15,
@@ -11557,7 +11557,7 @@
           20,
           22,
           26,
-          12
+          13
         ],
         "meta_mes": [
           4,
@@ -11585,7 +11585,7 @@
           152,
           174,
           200,
-          212
+          213
         ],
         "meta_acum": [
           4,
@@ -11675,7 +11675,7 @@
           51,
           66,
           52,
-          18
+          19
         ],
         "meta_mes": [
           15,
@@ -11703,7 +11703,7 @@
           308,
           374,
           426,
-          444
+          445
         ],
         "meta_acum": [
           15,
@@ -11734,7 +11734,7 @@
           29,
           44,
           46,
-          11
+          12
         ],
         "meta_mes": [
           8,
@@ -11762,7 +11762,7 @@
           191,
           235,
           281,
-          292
+          293
         ],
         "meta_acum": [
           8,
@@ -11793,7 +11793,7 @@
           28,
           24,
           27,
-          13
+          15
         ],
         "meta_mes": [
           8,
@@ -11821,7 +11821,7 @@
           209,
           233,
           260,
-          273
+          275
         ],
         "meta_acum": [
           8,
@@ -12087,7 +12087,7 @@
       300,
       343,
       339,
-      149
+      157
     ],
     "total_meta_mes": [
       101,
@@ -12115,7 +12115,7 @@
       2039,
       2382,
       2721,
-      2870
+      2878
     ],
     "total_meta_acum": [
       101,
@@ -12145,7 +12145,7 @@
       "Novembro",
       "Dezembro"
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "rolezinho": {
     "meses": [
@@ -12987,7 +12987,7 @@
       624,
       676
     ],
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "semanas": {
       "rotulos": [
         "29/12",
@@ -13719,7 +13719,7 @@
           4
         ]
       },
-      "ate": "15/12/2026",
+      "ate": "16/12/2026",
       "meta_semanal": {
         "AGUAS VERMELHAS": 1,
         "ARACUAI": 1,
@@ -14577,7 +14577,7 @@
       114,
       115
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "cvpe_detalhado": {
     "periodo": "Acumulado - Janeiro a Dezembro",
@@ -15855,7 +15855,7 @@
       "outros": 0,
       "total": 21
     },
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "mv_detalhado": {
     "periodo": "Acumulado - Janeiro a Dezembro",
@@ -17329,7 +17329,7 @@
       "outros": 0,
       "total": 27
     },
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "cvpa_detalhado": {
     "periodo": "Acumulado - Janeiro a Dezembro",
@@ -18215,7 +18215,7 @@
       "outros": 0,
       "total": 52
     },
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "saque_seguro": {
     "meses": [
@@ -18306,7 +18306,7 @@
           25,
           15,
           19,
-          11
+          12
         ],
         "meta_mes": [
           16,
@@ -18334,7 +18334,7 @@
           180,
           195,
           214,
-          225
+          226
         ],
         "meta_acum": [
           16,
@@ -19013,7 +19013,7 @@
       190,
       136,
       140,
-      101
+      102
     ],
     "total_meta_mes": [
       100,
@@ -19041,7 +19041,7 @@
       1145,
       1281,
       1421,
-      1522
+      1523
     ],
     "total_meta_acum": [
       100,
@@ -19057,7 +19057,7 @@
       1100,
       1200
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "analise_preditiva": {
     "meses": [
@@ -20695,7 +20695,7 @@
     ],
     "ocorrencias_graves": {},
     "enderecos_reincidentes": {},
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "cavaloaco_eficacia": {
     "fonte": "entrada/Cavalo de aço (RAT, mesmo conjunto da meta)",
@@ -20728,7 +20728,7 @@
           77,
           77,
           53,
-          33
+          36
         ],
         "efetivo_sum": [
           26,
@@ -20742,7 +20742,7 @@
           184,
           184,
           124,
-          83
+          90
         ],
         "viaturas_sum": [
           14,
@@ -20756,7 +20756,7 @@
           104,
           105,
           69,
-          51
+          55
         ],
         "reds_gerado": [
           1,
@@ -20784,7 +20784,7 @@
           730,
           728,
           524,
-          302
+          332
         ],
         "veic_fisc": [
           61,
@@ -20798,7 +20798,7 @@
           258,
           325,
           243,
-          132
+          142
         ],
         "motos_autu": [
           18,
@@ -20812,7 +20812,7 @@
           48,
           41,
           18,
-          20
+          24
         ],
         "inabilitados": [
           20,
@@ -20826,7 +20826,7 @@
           23,
           21,
           6,
-          8
+          9
         ],
         "veic_retidos": [
           4,
@@ -20854,7 +20854,7 @@
           2,
           6,
           1,
-          8
+          9
         ],
         "motofretes_fisc": [
           2,
@@ -20899,7 +20899,7 @@
           51,
           66,
           52,
-          18
+          19
         ],
         "efetivo_sum": [
           0,
@@ -20913,7 +20913,7 @@
           104,
           135,
           104,
-          38
+          40
         ],
         "viaturas_sum": [
           0,
@@ -20927,7 +20927,7 @@
           52,
           67,
           52,
-          19
+          20
         ],
         "reds_gerado": [
           0,
@@ -20955,7 +20955,7 @@
           535,
           701,
           554,
-          183
+          195
         ],
         "veic_fisc": [
           0,
@@ -20969,7 +20969,7 @@
           296,
           330,
           247,
-          139
+          152
         ],
         "motos_autu": [
           0,
@@ -21241,7 +21241,7 @@
           28,
           24,
           27,
-          13
+          15
         ],
         "efetivo_sum": [
           55,
@@ -21255,7 +21255,7 @@
           66,
           51,
           54,
-          28
+          32
         ],
         "viaturas_sum": [
           24,
@@ -21269,7 +21269,7 @@
           31,
           25,
           27,
-          13
+          15
         ],
         "reds_gerado": [
           7,
@@ -21297,7 +21297,7 @@
           271,
           230,
           250,
-          130
+          150
         ],
         "veic_fisc": [
           373,
@@ -21311,7 +21311,7 @@
           272,
           221,
           241,
-          130
+          150
         ],
         "motos_autu": [
           8,
@@ -21325,7 +21325,7 @@
           14,
           7,
           12,
-          3
+          5
         ],
         "inabilitados": [
           8,
@@ -21339,7 +21339,7 @@
           12,
           8,
           2,
-          2
+          4
         ],
         "veic_retidos": [
           3,
@@ -21353,7 +21353,7 @@
           11,
           6,
           2,
-          2
+          3
         ],
         "veic_removidos": [
           7,
@@ -21583,7 +21583,7 @@
           20,
           22,
           26,
-          12
+          13
         ],
         "efetivo_sum": [
           30,
@@ -21597,7 +21597,7 @@
           44,
           49,
           59,
-          24
+          27
         ],
         "viaturas_sum": [
           14,
@@ -21611,7 +21611,7 @@
           21,
           22,
           26,
-          12
+          13
         ],
         "reds_gerado": [
           0,
@@ -21639,7 +21639,7 @@
           163,
           182,
           265,
-          123
+          133
         ],
         "veic_fisc": [
           146,
@@ -21653,7 +21653,7 @@
           181,
           155,
           171,
-          95
+          105
         ],
         "motos_autu": [
           20,
@@ -21754,7 +21754,7 @@
           29,
           44,
           46,
-          11
+          12
         ],
         "efetivo_sum": [
           17,
@@ -21768,7 +21768,7 @@
           66,
           90,
           103,
-          24
+          26
         ],
         "viaturas_sum": [
           8,
@@ -21782,7 +21782,7 @@
           29,
           43,
           46,
-          11
+          12
         ],
         "reds_gerado": [
           0,
@@ -21810,7 +21810,7 @@
           306,
           449,
           453,
-          91
+          104
         ],
         "veic_fisc": [
           2,
@@ -21824,7 +21824,7 @@
           228,
           211,
           234,
-          79
+          92
         ],
         "motos_autu": [
           0,
@@ -21838,7 +21838,7 @@
           16,
           0,
           4,
-          0
+          1
         ],
         "inabilitados": [
           0,
@@ -22951,7 +22951,7 @@
         300,
         343,
         339,
-        149
+        157
       ],
       "efetivo_sum": [
         229,
@@ -22965,7 +22965,7 @@
         683,
         758,
         738,
-        336
+        354
       ],
       "viaturas_sum": [
         103,
@@ -22979,7 +22979,7 @@
         331,
         372,
         355,
-        166
+        175
       ],
       "reds_gerado": [
         14,
@@ -23007,7 +23007,7 @@
         2930,
         3392,
         3369,
-        1510
+        1595
       ],
       "veic_fisc": [
         1031,
@@ -23021,7 +23021,7 @@
         2099,
         2198,
         2332,
-        1167
+        1233
       ],
       "motos_autu": [
         50,
@@ -23035,7 +23035,7 @@
         125,
         94,
         56,
-        34
+        41
       ],
       "inabilitados": [
         31,
@@ -23049,7 +23049,7 @@
         79,
         49,
         21,
-        17
+        20
       ],
       "veic_retidos": [
         11,
@@ -23063,7 +23063,7 @@
         61,
         46,
         7,
-        23
+        24
       ],
       "veic_removidos": [
         13,
@@ -23077,7 +23077,7 @@
         13,
         23,
         8,
-        14
+        15
       ],
       "motofretes_fisc": [
         43,
@@ -23210,7 +23210,7 @@
         "qtd": 1
       }
     ],
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "universo": "oficial"
   },
   "violencia_domestica": {
@@ -23747,7 +23747,7 @@
     ],
     "ocorrencias": {},
     "enderecos_reincidentes": {},
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "crimes_violentos": {
     "meses": [
@@ -24206,7 +24206,7 @@
       "PONTO DOS VOLANTES"
     ],
     "ocorrencias": {},
-    "atualizado_em": "2026-12-16",
+    "atualizado_em": "2026-12-17",
     "mv_ocorrencias": {},
     "cvpe_ocorrencias": {},
     "cvpa_ocorrencias": {},
@@ -24315,7 +24315,7 @@
       "COMERCINHO"
     ],
     "enderecos": {},
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "boemia_meta": {
     "meses": [
@@ -24408,7 +24408,7 @@
           72,
           77,
           61,
-          33
+          36
         ],
         "meta_mes": [
           3,
@@ -24436,7 +24436,7 @@
           387,
           464,
           525,
-          558
+          561
         ],
         "meta_acum": [
           3,
@@ -24948,7 +24948,7 @@
           16,
           9,
           10,
-          3
+          4
         ],
         "meta_mes": [
           3,
@@ -24976,7 +24976,7 @@
           189,
           198,
           208,
-          211
+          212
         ],
         "meta_acum": [
           3,
@@ -25126,7 +25126,7 @@
       248,
       233,
       262,
-      96
+      100
     ],
     "total_meta_mes": [
       23,
@@ -25154,7 +25154,7 @@
       2014,
       2247,
       2509,
-      2605
+      2609
     ],
     "total_meta_acum": [
       23,
@@ -25170,7 +25170,7 @@
       253,
       276
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   },
   "mv_causa": [
     [
@@ -25731,11 +25731,11 @@
     ]
   },
   "pog_detalhe": {
-    "total": 5261,
+    "total": 5266,
     "bairro": [
       [
         "CENTRO",
-        2155
+        2159
       ],
       [
         "(sem bairro)",
@@ -25759,7 +25759,7 @@
       ],
       [
         "NOVO HORIZONTE",
-        96
+        97
       ],
       [
         "GREBETHANIA",
@@ -25802,7 +25802,7 @@
       "COMERCINHO": [
         [
           "CENTRO",
-          218
+          219
         ],
         [
           "(sem bairro)",
@@ -25856,7 +25856,7 @@
         ],
         [
           "VALMIRA FARIAS",
-          7
+          8
         ],
         [
           "BAIRRO BELA VISTA",
@@ -25924,7 +25924,7 @@
         ],
         [
           "CIDADE NOVA",
-          26
+          25
         ],
         [
           "LOCALIDADE DE TAQUARAL",
@@ -26022,7 +26022,7 @@
       "VIRGEM DA LAPA": [
         [
           "NOVO HORIZONTE",
-          96
+          97
         ],
         [
           "CENTRO",
@@ -26098,7 +26098,7 @@
       "CACHOEIRA DE PAJEU": [
         [
           "CENTRO",
-          115
+          116
         ],
         [
           "POVOADO AGUAS ALTAS",
@@ -26136,7 +26136,7 @@
       "CORONEL MURTA": [
         [
           "CENTRO",
-          238
+          239
         ],
         [
           "ITAPORE VELHO",
@@ -26204,7 +26204,7 @@
       "PONTO DOS VOLANTES": [
         [
           "CENTRO",
-          265
+          266
         ],
         [
           "(sem bairro)",
@@ -26281,19 +26281,19 @@
           45,
           106,
           192,
-          413
+          414
         ],
         [
           61,
           102,
-          174,
-          440
+          176,
+          443
         ],
         [
           60,
           119,
           200,
-          457
+          456
         ],
         [
           52,
@@ -26337,30 +26337,30 @@
         },
         {
           "nome": "CACHOEIRA DE PAJEU",
-          "ops": 318,
+          "ops": 319,
           "dur_media_min": 64.6,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.39,
           "vtr_media": 1.01,
-          "horas_policial": 807.5
+          "horas_policial": 809.5
         },
         {
           "nome": "COMERCINHO",
-          "ops": 317,
-          "dur_media_min": 64.4,
+          "ops": 318,
+          "dur_media_min": 64.3,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.18,
           "vtr_media": 1.0,
-          "horas_policial": 736.0
+          "horas_policial": 738.0
         },
         {
           "nome": "CORONEL MURTA",
-          "ops": 318,
-          "dur_media_min": 41.5,
+          "ops": 319,
+          "dur_media_min": 41.4,
           "dur_mediana_min": 30,
-          "efetivo_medio": 2.15,
+          "efetivo_medio": 2.16,
           "vtr_media": 1.0,
-          "horas_policial": 478.2
+          "horas_policial": 479.7
         },
         {
           "nome": "DIVISA ALEGRE",
@@ -26382,12 +26382,12 @@
         },
         {
           "nome": "ITINGA",
-          "ops": 359,
+          "ops": 358,
           "dur_media_min": 72.3,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.34,
           "vtr_media": 1.0,
-          "horas_policial": 983.9
+          "horas_policial": 981.9
         },
         {
           "nome": "MEDINA",
@@ -26400,12 +26400,12 @@
         },
         {
           "nome": "PADRE PARAISO",
-          "ops": 393,
-          "dur_media_min": 69.6,
+          "ops": 394,
+          "dur_media_min": 69.5,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.29,
           "vtr_media": 1.0,
-          "horas_policial": 1063.0
+          "horas_policial": 1066.0
         },
         {
           "nome": "PEDRA AZUL",
@@ -26418,30 +26418,30 @@
         },
         {
           "nome": "PONTO DOS VOLANTES",
-          "ops": 316,
+          "ops": 317,
           "dur_media_min": 56.1,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.18,
           "vtr_media": 1.01,
-          "horas_policial": 640.5
+          "horas_policial": 642.5
         },
         {
           "nome": "VIRGEM DA LAPA",
-          "ops": 325,
-          "dur_media_min": 48.2,
+          "ops": 326,
+          "dur_media_min": 48.1,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.26,
           "vtr_media": 1.0,
-          "horas_policial": 584.6
+          "horas_policial": 585.6
         }
       ],
       "total": {
-        "ops": 5261,
+        "ops": 5266,
         "dur_media_min": 59.3,
         "dur_mediana_min": 60,
         "efetivo_medio": 2.27,
         "vtr_media": 1.02,
-        "horas_policial": 11572.6
+        "horas_policial": 11582.1
       },
       "duracao_suspeita": 29,
       "sem_duracao": 17,
@@ -26516,7 +26516,7 @@
         "ZONA RURAL": 1
       },
       "CACHOEIRA DE PAJEU": {
-        "CENTRO": 115,
+        "CENTRO": 116,
         "POVOADO AGUAS ALTAS": 60,
         "DERALDO DANTAS": 46,
         "ALTO DOS REIS": 44,
@@ -26528,7 +26528,7 @@
         "POVOADO ÁGUAS ALTAS": 1
       },
       "COMERCINHO": {
-        "CENTRO": 218,
+        "CENTRO": 219,
         "(sem bairro)": 33,
         "CRUZEIRO": 25,
         "CIDADE NOVA": 17,
@@ -26537,7 +26537,7 @@
         "DISTRITO DE AGUA BRANCA DE MINAS": 1
       },
       "CORONEL MURTA": {
-        "CENTRO": 238,
+        "CENTRO": 239,
         "ITAPORE VELHO": 35,
         "MARIA DA GLORIA": 17,
         "VILA PALMEIRAS": 10,
@@ -26581,7 +26581,7 @@
         "PLANALTO": 76,
         "PORTO ALEGRE": 73,
         "(sem bairro)": 60,
-        "CIDADE NOVA": 26,
+        "CIDADE NOVA": 25,
         "LOCALIDADE DE TAQUARAL": 4,
         "MUTIRAO": 4,
         "LOCALIDADE PONTE DO PASMADO": 2,
@@ -26610,7 +26610,7 @@
         "(sem bairro)": 49,
         "JOAO DE LINO": 24,
         "BOM JESUS": 13,
-        "VALMIRA FARIAS": 7,
+        "VALMIRA FARIAS": 8,
         "BAIRRO BELA VISTA": 6,
         "CORONEL OLINTO VIEIRA": 4,
         "VILA OESTE": 4,
@@ -26642,12 +26642,12 @@
         "RAQUEL OLIVEIRA": 1
       },
       "PONTO DOS VOLANTES": {
-        "CENTRO": 265,
+        "CENTRO": 266,
         "(sem bairro)": 35,
         "SANTANA DO ARACUAI": 16
       },
       "VIRGEM DA LAPA": {
-        "NOVO HORIZONTE": 96,
+        "NOVO HORIZONTE": 97,
         "CENTRO": 90,
         "BELA VISTA": 56,
         "ALTO SAO VICENTE": 33,
@@ -26662,7 +26662,7 @@
     "natureza": [
       [
         "OPERACAO PRESENCA",
-        2536
+        2540
       ],
       [
         "OPERACAO DE BATIDA POLICIAL",
@@ -26674,7 +26674,7 @@
       ],
       [
         "OPERACAO DE INCURSAO EM ZONA QUENTE DE CRIMINALIDADE",
-        360
+        361
       ],
       [
         "CUMPRIMENTO DE BUSCA E APREENSAO DE OBJETOS, PES ..",
@@ -26688,11 +26688,11 @@
   },
   "ppag_detalhe": {
     "y15001": {
-      "total": 454,
+      "total": 455,
       "bairro": [
         [
           "CENTRO",
-          182
+          183
         ],
         [
           "(sem bairro)",
@@ -26876,12 +26876,12 @@
             17
           ],
           [
-            "CRUZEIRO",
+            "CENTRO",
             12
           ],
           [
-            "CENTRO",
-            11
+            "CRUZEIRO",
+            12
           ],
           [
             "SEBASTIAO FARIAS",
@@ -27098,7 +27098,7 @@
             2,
             46,
             32,
-            7
+            8
           ],
           [
             0,
@@ -27226,12 +27226,12 @@
           },
           {
             "nome": "PEDRA AZUL",
-            "ops": 60,
-            "dur_media_min": 59.4,
+            "ops": 61,
+            "dur_media_min": 59.2,
             "dur_mediana_min": 60,
             "efetivo_medio": 2.17,
             "vtr_media": 1.0,
-            "horas_policial": 129.5
+            "horas_policial": 131.0
           },
           {
             "nome": "PONTO DOS VOLANTES",
@@ -27253,12 +27253,12 @@
           }
         ],
         "total": {
-          "ops": 454,
+          "ops": 455,
           "dur_media_min": 52.1,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.16,
           "vtr_media": 1.01,
-          "horas_policial": 847.5
+          "horas_policial": 849.0
         },
         "duracao_suspeita": 0,
         "sem_duracao": 1,
@@ -27279,7 +27279,7 @@
       }
     },
     "y07012": {
-      "total": 143,
+      "total": 144,
       "bairro": [
         [
           "CENTRO",
@@ -27306,15 +27306,15 @@
           4
         ],
         [
+          "PAINEIRAS",
+          4
+        ],
+        [
           "ALTO MERCADO",
           3
         ],
         [
           "DISTRITO DE MACHADO MINEIRO",
-          3
-        ],
-        [
-          "PAINEIRAS",
           3
         ],
         [
@@ -27476,7 +27476,7 @@
           ],
           [
             "PAINEIRAS",
-            3
+            4
           ],
           [
             "BONFIM",
@@ -27602,7 +27602,7 @@
           [
             0,
             4,
-            10,
+            11,
             7
           ],
           [
@@ -27737,12 +27737,12 @@
           },
           {
             "nome": "PEDRA AZUL",
-            "ops": 16,
-            "dur_media_min": 39.3,
+            "ops": 17,
+            "dur_media_min": 37.8,
             "dur_mediana_min": 30,
             "efetivo_medio": 2.06,
             "vtr_media": 1.0,
-            "horas_policial": 20.4
+            "horas_policial": 20.9
           },
           {
             "nome": "PONTO DOS VOLANTES",
@@ -27764,12 +27764,12 @@
           }
         ],
         "total": {
-          "ops": 143,
-          "dur_media_min": 50.0,
+          "ops": 144,
+          "dur_media_min": 49.7,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.15,
           "vtr_media": 1.0,
-          "horas_policial": 249.6
+          "horas_policial": 250.1
         },
         "duracao_suspeita": 2,
         "sem_duracao": 2,
@@ -27789,11 +27789,11 @@
       }
     },
     "y07014": {
-      "total": 348,
+      "total": 349,
       "bairro": [
         [
           "(sem bairro)",
-          333
+          334
         ],
         [
           "CENTRO",
@@ -27850,7 +27850,7 @@
         "PEDRA AZUL": [
           [
             "(sem bairro)",
-            31
+            32
           ],
           [
             "CENTRO",
@@ -27991,7 +27991,7 @@
           ],
           [
             0,
-            20,
+            21,
             15,
             10
           ]
@@ -28091,12 +28091,12 @@
           },
           {
             "nome": "PEDRA AZUL",
-            "ops": 41,
-            "dur_media_min": 61.3,
+            "ops": 42,
+            "dur_media_min": 63.2,
             "dur_mediana_min": 60,
-            "efetivo_medio": 2.15,
+            "efetivo_medio": 2.14,
             "vtr_media": 1.0,
-            "horas_policial": 89.5
+            "horas_policial": 94.3
           },
           {
             "nome": "PONTO DOS VOLANTES",
@@ -28118,24 +28118,24 @@
           }
         ],
         "total": {
-          "ops": 348,
-          "dur_media_min": 61.0,
+          "ops": 349,
+          "dur_media_min": 61.2,
           "dur_mediana_min": 60,
-          "efetivo_medio": 2.23,
+          "efetivo_medio": 2.22,
           "vtr_media": 1.03,
-          "horas_policial": 788.7
+          "horas_policial": 793.4
         },
         "duracao_suspeita": 4,
         "sem_duracao": 2,
         "sem_efetivo": 6
       },
       "qualidade": {
-        "sem_bairro": 333,
+        "sem_bairro": 334,
         "por_municipio": {
           "PADRE PARAISO": 24,
           "MEDINA": 34,
           "COMERCINHO": 25,
-          "PEDRA AZUL": 31,
+          "PEDRA AZUL": 32,
           "ARACUAI": 57,
           "CORONEL MURTA": 18,
           "VIRGEM DA LAPA": 11,
@@ -28150,7 +28150,7 @@
     }
   },
   "idob_detalhe": {
-    "total": 2605,
+    "total": 2609,
     "bairro": [
       [
         "CENTRO",
@@ -28166,7 +28166,7 @@
       ],
       [
         "ALTO MERCADO",
-        113
+        115
       ],
       [
         "ESPERANCA",
@@ -28214,7 +28214,7 @@
       ],
       [
         "OUTROS BAIRROS",
-        657
+        659
       ]
     ],
     "bairro_municipio": {
@@ -28409,7 +28409,7 @@
         ],
         [
           "ALTO MERCADO",
-          113
+          115
         ],
         [
           "CENTRO",
@@ -28428,12 +28428,12 @@
           22
         ],
         [
-          "VILA MAGNOLIA",
+          "GREBETHANIA",
           16
         ],
         [
-          "GREBETHANIA",
-          15
+          "VILA MAGNOLIA",
+          16
         ],
         [
           "OUTROS BAIRROS",
@@ -28583,7 +28583,7 @@
         ],
         [
           "JOAO PESSOA",
-          16
+          17
         ],
         [
           "JOÃO PESSOA",
@@ -28662,7 +28662,7 @@
           37,
           6,
           17,
-          155
+          156
         ],
         [
           27,
@@ -28673,8 +28673,8 @@
         [
           33,
           3,
-          18,
-          166
+          19,
+          168
         ],
         [
           31,
@@ -28715,12 +28715,12 @@
         },
         {
           "nome": "ARACUAI",
-          "ops": 558,
+          "ops": 561,
           "dur_media_min": 34.4,
           "dur_mediana_min": 30,
-          "efetivo_medio": 2.56,
+          "efetivo_medio": 2.55,
           "vtr_media": 1.32,
-          "horas_policial": 794.0
+          "horas_policial": 797.3
         },
         {
           "nome": "CACHOEIRA DE PAJEU",
@@ -28796,12 +28796,12 @@
         },
         {
           "nome": "PEDRA AZUL",
-          "ops": 211,
+          "ops": 212,
           "dur_media_min": 69.1,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.31,
           "vtr_media": 1.0,
-          "horas_policial": 499.7
+          "horas_policial": 502.7
         },
         {
           "nome": "PONTO DOS VOLANTES",
@@ -28823,12 +28823,12 @@
         }
       ],
       "total": {
-        "ops": 2605,
+        "ops": 2609,
         "dur_media_min": 55.9,
         "dur_mediana_min": 60,
         "efetivo_medio": 2.37,
         "vtr_media": 1.08,
-        "horas_policial": 5546.0
+        "horas_policial": 5552.4
       },
       "duracao_suspeita": 5,
       "sem_duracao": 5,
@@ -28870,13 +28870,13 @@
       },
       "ARACUAI": {
         "NOVA ESPERANCA": 119,
-        "ALTO MERCADO": 113,
+        "ALTO MERCADO": 115,
         "CENTRO": 85,
         "ESPLANADA": 36,
         "CANOEIRO JOSE ALVES DE CARVALHO": 31,
         "ALTO SANTUARIO": 22,
+        "GREBETHANIA": 16,
         "VILA MAGNOLIA": 16,
-        "GREBETHANIA": 15,
         "(sem bairro)": 14,
         "JUPARANA": 13,
         "SAO GERALDO": 12,
@@ -29000,7 +29000,7 @@
         "CENTRO": 52,
         "BONFIM": 32,
         "INCONFIDENTES": 20,
-        "JOAO PESSOA": 16,
+        "JOAO PESSOA": 17,
         "JOÃO PESSOA": 16,
         "(sem bairro)": 15,
         "PAINEIRAS": 12,
@@ -29030,16 +29030,16 @@
       }
     },
     "local": {
-      "em_bar": 2414,
-      "fora_bar": 191,
+      "em_bar": 2417,
+      "fora_bar": 192,
       "lista": [
         [
           "BAR / LANCHONETE / RESTAURANTE / SIMILAR",
-          2414
+          2417
         ],
         [
           "VIA DE ACESSO PUBLICA",
-          172
+          173
         ],
         [
           "JARDIM / PARQUE / PRACA",
@@ -29794,7 +29794,7 @@
           1
         ]
       },
-      "ate": "15/12/2026"
+      "ate": "16/12/2026"
     }
   },
   "idob_dia_faixa": {
@@ -29859,11 +29859,11 @@
     ]
   },
   "cavaloaco_detalhe": {
-    "total": 2870,
+    "total": 2878,
     "bairro": [
       [
         "CENTRO",
-        1169
+        1175
       ],
       [
         "(sem bairro)",
@@ -29923,14 +29923,14 @@
       ],
       [
         "OUTROS BAIRROS",
-        728
+        730
       ]
     ],
     "bairro_municipio": {
       "MEDINA": [
         [
           "CENTRO",
-          152
+          153
         ],
         [
           "SERRA AZUL",
@@ -29942,7 +29942,7 @@
         ],
         [
           "ALIANCA",
-          30
+          31
         ],
         [
           "BELA VISTA",
@@ -30062,7 +30062,7 @@
         ],
         [
           "CENTRO",
-          98
+          100
         ],
         [
           "ESPLANADA",
@@ -30082,7 +30082,7 @@
         ],
         [
           "ARRAIAL",
-          21
+          22
         ],
         [
           "SANTA TEREZA",
@@ -30134,7 +30134,7 @@
       "CORONEL MURTA": [
         [
           "CENTRO",
-          87
+          88
         ],
         [
           "ITAPORE VELHO",
@@ -30172,7 +30172,7 @@
       "ITINGA": [
         [
           "CENTRO",
-          126
+          127
         ],
         [
           "PORTO ALEGRE",
@@ -30292,7 +30292,7 @@
       "ITAOBIM": [
         [
           "CENTRO",
-          169
+          170
         ],
         [
           "(sem bairro)",
@@ -30393,13 +30393,13 @@
           5,
           34,
           77,
-          168
+          170
         ],
         [
           7,
           35,
-          78,
-          162
+          79,
+          167
         ],
         [
           5,
@@ -30417,10 +30417,10 @@
           10,
           35,
           157,
-          277
+          275
         ],
         [
-          14,
+          16,
           50,
           305,
           245
@@ -30440,12 +30440,12 @@
         },
         {
           "nome": "ARACUAI",
-          "ops": 531,
-          "dur_media_min": 46.1,
+          "ops": 534,
+          "dur_media_min": 46.0,
           "dur_mediana_min": 36,
           "efetivo_medio": 2.55,
           "vtr_media": 1.34,
-          "horas_policial": 996.3
+          "horas_policial": 1000.3
         },
         {
           "nome": "CACHOEIRA DE PAJEU",
@@ -30467,12 +30467,12 @@
         },
         {
           "nome": "CORONEL MURTA",
-          "ops": 212,
-          "dur_media_min": 58.1,
+          "ops": 213,
+          "dur_media_min": 57.9,
           "dur_mediana_min": 60,
-          "efetivo_medio": 2.5,
+          "efetivo_medio": 2.51,
           "vtr_media": 1.08,
-          "horas_policial": 514.0
+          "horas_policial": 515.5
         },
         {
           "nome": "DIVISA ALEGRE",
@@ -30485,30 +30485,30 @@
         },
         {
           "nome": "ITAOBIM",
-          "ops": 444,
-          "dur_media_min": 178.6,
+          "ops": 445,
+          "dur_media_min": 179.7,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.06,
           "vtr_media": 1.03,
-          "horas_policial": 2688.1
+          "horas_policial": 2710.4
         },
         {
           "nome": "ITINGA",
-          "ops": 292,
-          "dur_media_min": 83.3,
+          "ops": 293,
+          "dur_media_min": 83.2,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.47,
           "vtr_media": 1.01,
-          "horas_policial": 990.7
+          "horas_policial": 992.7
         },
         {
           "nome": "MEDINA",
-          "ops": 273,
-          "dur_media_min": 183.3,
+          "ops": 275,
+          "dur_media_min": 182.7,
           "dur_mediana_min": 60,
           "efetivo_medio": 2.4,
           "vtr_media": 1.06,
-          "horas_policial": 1957.1
+          "horas_policial": 1964.1
         },
         {
           "nome": "PADRE PARAISO",
@@ -30548,12 +30548,12 @@
         }
       ],
       "total": {
-        "ops": 2870,
-        "dur_media_min": 95.7,
+        "ops": 2878,
+        "dur_media_min": 95.8,
         "dur_mediana_min": 60,
         "efetivo_medio": 2.36,
         "vtr_media": 1.08,
-        "horas_policial": 10303.2
+        "horas_policial": 10340.1
       },
       "duracao_suspeita": 12,
       "sem_duracao": 2,
@@ -30594,12 +30594,12 @@
       },
       "ARACUAI": {
         "GREBETHANIA": 157,
-        "CENTRO": 98,
+        "CENTRO": 100,
         "ESPLANADA": 44,
         "NOVA TERRA": 32,
         "BELA VISTA": 27,
         "ALTO MERCADO": 24,
-        "ARRAIAL": 21,
+        "ARRAIAL": 22,
         "SANTA TEREZA": 20,
         "ALTO PARAISO": 18,
         "CANOEIRO JOSE ALVES DE CARVALHO": 15,
@@ -30638,7 +30638,7 @@
         "SAO JUDAS": 1
       },
       "CORONEL MURTA": {
-        "CENTRO": 87,
+        "CENTRO": 88,
         "ITAPORE VELHO": 69,
         "ACARI": 19,
         "VILA PALMEIRAS": 19,
@@ -30660,7 +30660,7 @@
         "FRONTEIRA": 1
       },
       "ITAOBIM": {
-        "CENTRO": 169,
+        "CENTRO": 170,
         "(sem bairro)": 49,
         "SANTO ANTONIO": 46,
         "SAO JOAO GRANDE": 32,
@@ -30678,7 +30678,7 @@
         "SÃO JOÃO GRANDE": 1
       },
       "ITINGA": {
-        "CENTRO": 126,
+        "CENTRO": 127,
         "PORTO ALEGRE": 88,
         "PLANALTO": 37,
         "CIDADE NOVA": 27,
@@ -30688,10 +30688,10 @@
         "LOCALIDADE DE TAQUARAL": 1
       },
       "MEDINA": {
-        "CENTRO": 152,
+        "CENTRO": 153,
         "SERRA AZUL": 33,
         "VARZEA GRANDE": 32,
-        "ALIANCA": 30,
+        "ALIANCA": 31,
         "BELA VISTA": 13,
         "(sem bairro)": 6,
         "BEIRA RIO": 2,
@@ -30749,11 +30749,11 @@
       "lista": [
         [
           "VIA DE ACESSO PUBLICA",
-          2757
+          2764
         ],
         [
           "MOTOCICLETA",
-          99
+          100
         ],
         [
           "JARDIM / PARQUE / PRACA",
@@ -31508,7 +31508,7 @@
           3
         ]
       },
-      "ate": "15/12/2026",
+      "ate": "16/12/2026",
       "meta_semanal": {
         "AGUAS VERMELHAS": 1,
         "ARACUAI": 4,
@@ -31588,94 +31588,94 @@
     ]
   },
   "comunicacao": {
-    "referencia": "2026-12-16",
+    "referencia": "2026-12-17",
     "dias_sem": {
       "mv": {
         "ARACUAI": {
-          "dias": 107,
+          "dias": 108,
           "nenhum_no_ano": false,
-          "maior": 107,
+          "maior": 108,
           "em_andamento": true
         },
         "ITAOBIM": {
-          "dias": 20,
+          "dias": 21,
           "nenhum_no_ano": false,
           "maior": 179,
           "em_andamento": false
         },
         "PADRE PARAISO": {
-          "dias": 381,
+          "dias": 382,
           "nenhum_no_ano": true,
-          "maior": 381,
+          "maior": 382,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "MEDINA": {
-          "dias": 33,
+          "dias": 34,
           "nenhum_no_ano": false,
           "maior": 119,
           "em_andamento": false
         },
         "COMERCINHO": {
-          "dias": 474,
+          "dias": 475,
           "nenhum_no_ano": true,
-          "maior": 474,
+          "maior": 475,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "CORONEL MURTA": {
-          "dias": 550,
+          "dias": 551,
           "nenhum_no_ano": true,
-          "maior": 550,
+          "maior": 551,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "ITINGA": {
-          "dias": 53,
+          "dias": 54,
           "nenhum_no_ano": false,
           "maior": 246,
           "em_andamento": false
         },
         "PONTO DOS VOLANTES": {
-          "dias": 220,
+          "dias": 221,
           "nenhum_no_ano": false,
-          "maior": 220,
+          "maior": 221,
           "em_andamento": true
         },
         "VIRGEM DA LAPA": {
-          "dias": 185,
+          "dias": 186,
           "nenhum_no_ano": false,
-          "maior": 185,
+          "maior": 186,
           "em_andamento": true
         },
         "PEDRA AZUL": {
-          "dias": 50,
+          "dias": 51,
           "nenhum_no_ano": false,
           "maior": 246,
           "em_andamento": false
         },
         "DIVISA ALEGRE": {
-          "dias": 715,
+          "dias": 716,
           "nenhum_no_ano": true,
-          "maior": 715,
+          "maior": 716,
           "em_andamento": true,
           "desde_inicio_base": true
         },
         "AGUAS VERMELHAS": {
-          "dias": 211,
+          "dias": 212,
           "nenhum_no_ano": false,
-          "maior": 211,
+          "maior": 212,
           "em_andamento": true
         },
         "CACHOEIRA DE PAJEU": {
-          "dias": 526,
+          "dias": 527,
           "nenhum_no_ano": true,
-          "maior": 526,
+          "maior": 527,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "BATALHAO": {
-          "dias": 20,
+          "dias": 21,
           "nenhum_no_ano": false,
           "maior": 42,
           "em_andamento": false
@@ -31683,87 +31683,87 @@
       },
       "cvpa": {
         "ARACUAI": {
-          "dias": 167,
+          "dias": 168,
           "nenhum_no_ano": false,
-          "maior": 167,
+          "maior": 168,
           "em_andamento": true
         },
         "ITAOBIM": {
-          "dias": 40,
+          "dias": 41,
           "nenhum_no_ano": false,
           "maior": 145,
           "em_andamento": false
         },
         "PADRE PARAISO": {
-          "dias": 23,
+          "dias": 24,
           "nenhum_no_ano": false,
           "maior": 175,
           "em_andamento": false
         },
         "MEDINA": {
-          "dias": 19,
+          "dias": 20,
           "nenhum_no_ano": false,
           "maior": 147,
           "em_andamento": false
         },
         "COMERCINHO": {
-          "dias": 715,
+          "dias": 716,
           "nenhum_no_ano": true,
-          "maior": 715,
+          "maior": 716,
           "em_andamento": true,
           "desde_inicio_base": true
         },
         "CORONEL MURTA": {
-          "dias": 204,
+          "dias": 205,
           "nenhum_no_ano": false,
-          "maior": 204,
+          "maior": 205,
           "em_andamento": true
         },
         "ITINGA": {
-          "dias": 535,
+          "dias": 536,
           "nenhum_no_ano": true,
-          "maior": 535,
+          "maior": 536,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "PONTO DOS VOLANTES": {
-          "dias": 59,
+          "dias": 60,
           "nenhum_no_ano": false,
           "maior": 290,
           "em_andamento": false
         },
         "VIRGEM DA LAPA": {
-          "dias": 196,
+          "dias": 197,
           "nenhum_no_ano": false,
-          "maior": 196,
+          "maior": 197,
           "em_andamento": true
         },
         "PEDRA AZUL": {
-          "dias": 34,
+          "dias": 35,
           "nenhum_no_ano": false,
           "maior": 122,
           "em_andamento": false
         },
         "DIVISA ALEGRE": {
-          "dias": 25,
+          "dias": 26,
           "nenhum_no_ano": false,
           "maior": 202,
           "em_andamento": false
         },
         "AGUAS VERMELHAS": {
-          "dias": 165,
+          "dias": 166,
           "nenhum_no_ano": false,
-          "maior": 165,
+          "maior": 166,
           "em_andamento": true
         },
         "CACHOEIRA DE PAJEU": {
-          "dias": 68,
+          "dias": 69,
           "nenhum_no_ano": false,
           "maior": 110,
           "em_andamento": false
         },
         "BATALHAO": {
-          "dias": 19,
+          "dias": 20,
           "nenhum_no_ano": false,
           "maior": 38,
           "em_andamento": false
@@ -31771,91 +31771,91 @@
       },
       "cvpe": {
         "ARACUAI": {
-          "dias": 104,
+          "dias": 105,
           "nenhum_no_ano": false,
           "maior": 126,
           "em_andamento": false
         },
         "ITAOBIM": {
-          "dias": 181,
+          "dias": 182,
           "nenhum_no_ano": false,
-          "maior": 181,
+          "maior": 182,
           "em_andamento": true
         },
         "PADRE PARAISO": {
-          "dias": 470,
+          "dias": 471,
           "nenhum_no_ano": true,
-          "maior": 470,
+          "maior": 471,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "MEDINA": {
-          "dias": 311,
+          "dias": 312,
           "nenhum_no_ano": false,
-          "maior": 311,
+          "maior": 312,
           "em_andamento": true
         },
         "COMERCINHO": {
-          "dias": 715,
+          "dias": 716,
           "nenhum_no_ano": true,
-          "maior": 715,
+          "maior": 716,
           "em_andamento": true,
           "desde_inicio_base": true
         },
         "CORONEL MURTA": {
-          "dias": 34,
+          "dias": 35,
           "nenhum_no_ano": false,
           "maior": 315,
           "em_andamento": false
         },
         "ITINGA": {
-          "dias": 161,
+          "dias": 162,
           "nenhum_no_ano": false,
           "maior": 174,
           "em_andamento": false
         },
         "PONTO DOS VOLANTES": {
-          "dias": 703,
+          "dias": 704,
           "nenhum_no_ano": true,
-          "maior": 703,
+          "maior": 704,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "VIRGEM DA LAPA": {
-          "dias": 481,
+          "dias": 482,
           "nenhum_no_ano": true,
-          "maior": 481,
+          "maior": 482,
           "em_andamento": true,
           "ultimo_em_2025": true
         },
         "PEDRA AZUL": {
-          "dias": 33,
+          "dias": 34,
           "nenhum_no_ano": false,
           "maior": 96,
           "em_andamento": false
         },
         "DIVISA ALEGRE": {
-          "dias": 715,
+          "dias": 716,
           "nenhum_no_ano": true,
-          "maior": 715,
+          "maior": 716,
           "em_andamento": true,
           "desde_inicio_base": true
         },
         "AGUAS VERMELHAS": {
-          "dias": 71,
+          "dias": 72,
           "nenhum_no_ano": false,
           "maior": 278,
           "em_andamento": false
         },
         "CACHOEIRA DE PAJEU": {
-          "dias": 715,
+          "dias": 716,
           "nenhum_no_ano": true,
-          "maior": 715,
+          "maior": 716,
           "em_andamento": true,
           "desde_inicio_base": true
         },
         "BATALHAO": {
-          "dias": 33,
+          "dias": 34,
           "nenhum_no_ano": false,
           "maior": 37,
           "em_andamento": false
@@ -37467,6 +37467,6 @@
       117,
       130
     ],
-    "atualizado_em": "2026-12-16"
+    "atualizado_em": "2026-12-17"
   }
 }
