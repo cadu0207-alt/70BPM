@@ -1,5 +1,6 @@
 import csv, json, unicodedata, glob, os, sys, datetime
 import publicar_restrito as pr
+import ano_ref
 import ajustes_manuais as aj
 import leitura_csv as lc
 
@@ -277,6 +278,7 @@ def main():
     # Trabalha no data_completo.json (com os blocos restritos); ao final grava o data.json PÚBLICO
     # sem endereço/REDS e envia o restrito ao Supabase (ver publicar_restrito.py).
     data = pr.carregar()
+    ano_ref.exigir(data, os.path.join(BASE))  # trava de ano (virada 2026->2027): confere os exports antes de mexer em qualquer número
     report = {}
 
     f = latest_csv('MV')

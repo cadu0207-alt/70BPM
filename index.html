@@ -1179,7 +1179,9 @@ function legendaCumprimentoHtml() {
 // ---- Home, onda 3 ----
 const HOME_VD_MES_INICIO = 9; // igual à Auditoria: ocorrências de Violência Doméstica a partir de Setembro/2026
 // O data.json guarda UM ano só (DATA.ano). O RPPM começou em 01/09/2026: em 2026 vale o mês (>= setembro); em 2027 em diante toda ocorrência é posterior ao RPPM.
-const vdNoRppm = (o) => ANO_DADOS > 2026 || o.m >= HOME_VD_MES_INICIO;
+const vdNoRppm = (o) => (o.y || ANO_DADOS) > 2026 || o.m >= HOME_VD_MES_INICIO;
+// Auditoria: ocorrências de agosto/2026 em diante. As de agosto (antes do RPPM) só contam se já têm CASO aberto (pedido do Eduardo, 22/12/2026); `y` marca ocorrência arrastada de outro ano.
+const vdDesdeAgosto = (o) => (o.y || ANO_DADOS) > 2026 || o.m >= 8;
 const VD_INICIO_NOME = ANO_DADOS > 2026 ? 'Janeiro' : (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1];
 const VD_INICIO_ROT = ANO_DADOS > 2026 ? 'Janeiro/' + ANO_DADOS : 'Setembro/2026';
 function homeBarraHtml() {
@@ -3482,7 +3484,7 @@ function renderViolenciaDomesticaPage() {
     h += `</div>`;
 
     const listaAll = d.ocorrencias[nome] || [];
-    const lista = (periodo === 'acum') ? listaAll.slice() : listaAll.filter(o => o.m === parseInt(periodo) + 1);
+    const lista = (periodo === 'acum') ? listaAll.slice() : listaAll.filter(o => o.m === parseInt(periodo) + 1 && (o.y || ANO_DADOS) === ANO_DADOS);
     const ordemGrav = { critica: 0, alta: 1, media: 2 };
     const dk = s => (s || '').split('/').reverse().join('');
     lista.sort((a, b) => (ordemGrav[a.g] - ordemGrav[b.g]) || dk(b.d).localeCompare(dk(a.d)));
@@ -5236,7 +5238,7 @@ async function renderAuditoriaPage() {
   MUNICIPIOS_CANONICAL.forEach(nome => {
     const chaveDados = Object.keys(vdData.ocorrencias).find(k => normMun(k) === normMun(nome));
     const lista = chaveDados ? vdData.ocorrencias[chaveDados] : [];
-    ocorrenciasPorMunicipio[nome] = lista.filter(vdNoRppm);
+    ocorrenciasPorMunicipio[nome] = lista.filter(vdDesdeAgosto);
   });
   const todosReds = Object.values(ocorrenciasPorMunicipio).flat().map(o => o.r).filter(Boolean);
   const casosMap = await ppvdBuscarCasosVD(todosReds);
@@ -5254,7 +5256,7 @@ async function renderAuditoriaPage() {
       const horas = auditoriaHorasDesde(o.d);
       const atrasado = horas !== null && horas > 72;
       return { o, caso, sem, horas, atrasado };
-    }).filter(x => x.sem === 'vermelho'); // mesma regra do semáforo da página de Violência Doméstica: só o vermelho (sem caso, aberto ou prazo vencido) é pendência (pedido do Eduardo, 2026-11-24)
+    }).filter(x => x.sem === 'vermelho' && (vdNoRppm(x.o) || x.caso)); // mesma regra do semáforo da página de Violência Doméstica: só o vermelho (sem caso, aberto ou prazo vencido) é pendência (pedido do Eduardo, 2026-11-24)
 
     const mMv = acharMunicipio(DATA.mv, nome);
     const mCvpe = acharMunicipio(DATA.cvpe, nome);
@@ -7579,11 +7581,11 @@ async function resumoDoDiaPorCidade() {
   if (!ppvdDadosRestritosLiberados()) throw new Error('Dados restritos indisponíveis (entre com sua conta aprovada).');
   const idxAtual = Math.min(MES_ATUAL_IDX, DATA.mv.meses.length - 1), vd = DATA.violencia_domestica;
   const lista = {};
-  MUNICIPIOS_CANONICAL.forEach(nome => { const k = Object.keys(vd.ocorrencias || {}).find(x => normMun(x) === normMun(nome)); lista[nome] = (k ? vd.ocorrencias[k] : []).filter(vdNoRppm); });
+  MUNICIPIOS_CANONICAL.forEach(nome => { const k = Object.keys(vd.ocorrencias || {}).find(x => normMun(x) === normMun(nome)); lista[nome] = (k ? vd.ocorrencias[k] : []).filter(vdDesdeAgosto); });
   const casosMap = await ppvdBuscarCasosVD(Object.values(lista).flat().map(o => o.r).filter(Boolean));
   const out = {};
   MUNICIPIOS_CANONICAL.forEach(nome => {
-    const flagged = lista[nome].filter(o => { const caso = o.r ? (casosMap[o.r] || null) : null, sem = ppvdSemaforoVD(caso), h = auditoriaHorasDesde(o.d); return sem === 'vermelho'; }).length; // igual à Auditoria e à página de VD
+    const flagged = lista[nome].filter(o => { const caso = o.r ? (casosMap[o.r] || null) : null, sem = ppvdSemaforoVD(caso), h = auditoriaHorasDesde(o.d); return sem === 'vermelho' && (vdNoRppm(o) || !!caso); }).length; // igual à Auditoria e à página de VD
     const mes = (d) => { const m = auditoriaAcharMunicipio(d, nome); return m ? (m.realizado_mes[Math.min(idxAtual, m.realizado_mes.length - 1)] || 0) : 0; };
     const qtdMv = mes(DATA.mv), qtdCvpe = mes(DATA.cvpe), qtdCvpa = mes(DATA.cvpa);
     const metas = auditoriaColetarMetasDiarias(nome, idxAtual); // todas as metas do mês, ponderadas até o dia de hoje

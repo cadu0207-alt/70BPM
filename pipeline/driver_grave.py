@@ -49,6 +49,7 @@ import re
 import csv, json, os, glob, datetime
 import aggregate_grave as ag
 import publicar_restrito as pr
+import ano_ref
 import eventos_notificacao as en
 import ajustes_manuais as aj
 import leitura_csv as lc
@@ -375,9 +376,20 @@ def run_violencia_domestica(data, rows, report):
     vd['municipios'] = novo['municipios']
     vd['ranking'] = novo['ranking']
     vd['ocorrencias'] = novo['ocorrencias']
+    arrasto = 0
+    if int(data.get('ano') or 2026) == 2027:
+        # Eduardo, 22/12/2026: a VD de 2026 (agosto em diante) continua na Auditoria de 2027 (ocorrências com y=2026)
+        try:
+            import virada_ano
+            antigas = json.load(open(os.path.join(_here, 'data_completo_2026.json'), encoding='utf-8'))['violencia_domestica']['ocorrencias']
+            for cidade, lista in virada_ano.arrastar_vd(antigas).items():
+                vd['ocorrencias'].setdefault(cidade, [])[:0] = lista
+                arrasto += len(lista)
+        except FileNotFoundError:
+            report['violencia_domestica_arrasto'] = 'data_completo_2026.json ausente: VD de 2026 NÃO foi arrastada para a Auditoria'
     vd['enderecos_reincidentes'] = novo['enderecos_reincidentes']
     vd['periodo_dados'] = periodo_label(novo['panorama']['total_mes'])
-    report['violencia_domestica'] = {'old_total': old_total, 'new_total': new_total}
+    report['violencia_domestica'] = {'old_total': old_total, 'new_total': new_total, 'arrastadas_2026': arrasto}
 
 
 def run_crimes_violentos(data, rows, report):
@@ -1554,6 +1566,7 @@ def run_cvpa_ocorrencias(data, report):
 
 def main():
     data = pr.carregar()  # data_completo.json (com blocos restritos); ver publicar_restrito.py
+    ano_ref.exigir(data, BASE)  # trava de ano (virada 2026->2027): confere os exports antes de mexer em qualquer número
     report = {}
     run_esforco_furto(data, report)
     run_idob_boemia(data, report)
