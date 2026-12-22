@@ -2517,6 +2517,41 @@ function auditar() {
     await ctxM.close();
   }
 
+  // ---------- 55) Virada de ano: relógio em 2027 ----------
+  console.log('\n[55] Virada de ano (2027)');
+  {
+    const dados2026 = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data.json'), 'utf-8'));
+    const dados2027 = JSON.parse(JSON.stringify(dados2026)); dados2027.ano = 2027;
+    Object.keys(dados2027).forEach((k) => { if (dados2027[k] && typeof dados2027[k] === 'object' && 'atualizado_em' in dados2027[k]) dados2027[k].atualizado_em = '2027-01-13'; });
+    const abre = async (dados) => {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await c.clock.setFixedTime(new Date('2027-01-14T10:00:00'));
+      await c.addInitScript(() => { try { localStorage.setItem('sigopAcessoDia', '2027-01-14'); } catch (e) {} });
+      await c.route('**/*', (rota) => (rota.request().url().startsWith('http://127.0.0.1') ? rota.fallback() : rota.abort()));
+      if (dados) await c.route('**/data.json', (rota) => rota.fulfill({ contentType: 'application/json', body: JSON.stringify(dados) }));
+      const pg = await c.newPage(); const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
+      await pg.goto(base); await pg.waitForFunction(() => typeof goToPage === 'function');
+      return { c, pg, erros };
+    };
+    const ler = (pg) => pg.evaluate(async () => {
+      const out = { ano: ANO_DADOS, encerrado: ANO_ENCERRADO, idx: MES_ATUAL_IDX, vdJan: vdNoRppm({ m: 1 }), vdAgo: vdNoRppm({ m: 8 }), vdSet: vdNoRppm({ m: 9 }), rotulo: VD_INICIO_ROT, sigop: SIGOP_LINKS.mv.match(/year=\d+/)[0], selo: (document.getElementById('statusDadosTxt') || {}).textContent, dias: diasCorridosAteOntem(null).diasDecorridos, pags: true };
+      for (const g of ['home', 'armas', 'pog', 'cavaloaco', 'idob', 'violencia_domestica', 'comunicacao', 'apresentacao_gdo', 'auditoria']) { try { goToPage(g); await new Promise((r) => setTimeout(r, 400)); if (!(document.getElementById('main') || {}).innerText) out.pags = false; } catch (e) { out.pags = false; } }
+      return out;
+    });
+    const a = await abre(null), ra = await ler(a.pg);   // dados ainda de 2026, relógio em 2027
+    checa(ra.ano === 2026 && ra.encerrado && ra.idx === 11, 'relógio em 2027 com dados de 2026: mostra o ano fechado (dezembro), não volta para janeiro', 'ano fechado: ' + JSON.stringify(ra));
+    checa(ra.dias === 31 && /Fechamento de 2026/.test(ra.selo || ''), 'ano fechado: mês inteiro decorrido e selo "Fechamento de 2026"', 'dias/selo: ' + ra.dias + ' / ' + ra.selo);
+    checa(!ra.vdJan && !ra.vdAgo && ra.vdSet && ra.pags, 'dados de 2026: VD só vale a partir de setembro e todas as páginas abrem', 'VD/páginas: ' + JSON.stringify(ra));
+    checa(a.erros.length === 0, 'ano fechado sem erro de JavaScript', 'erros: ' + a.erros.slice(0, 3).join(' | '));
+    await a.c.close();
+    const b = await abre(dados2027), rb = await ler(b.pg);   // dados de 2027, relógio em 2027
+    checa(rb.ano === 2027 && !rb.encerrado && rb.idx === 0, 'dados de 2027 em janeiro/2027: mês corrente é janeiro', 'janeiro/2027: ' + JSON.stringify(rb));
+    checa(rb.vdJan && rb.vdAgo && rb.vdSet && rb.rotulo === 'Janeiro/2027', 'dados de 2027: toda ocorrência de VD vale (não fica verde por ser "anterior ao RPPM")', 'VD 2027: ' + JSON.stringify(rb));
+    checa(rb.sigop === 'year=2027' && rb.pags, 'links do SiGOp e páginas acompanham o ano dos dados', 'links/páginas: ' + JSON.stringify(rb));
+    checa(b.erros.length === 0, 'dados de 2027 sem erro de JavaScript', 'erros: ' + b.erros.slice(0, 3).join(' | '));
+    await b.c.close();
+  }
+
   await browser.close();
   servidor.close();
   console.log('\n' + (falhas.length ? `✖ ${falhas.length} FALHA(S)` : '✔ TUDO CERTO'));

@@ -891,7 +891,9 @@ const DATA = JSON.parse(__dataXhr.responseText);
   }
   const fmt = (dt) => String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0');
   let classe = '', rotulo;
-  if (uteis <= 1) { rotulo = 'Dados em dia'; }
+  const anoFechado = new Date().getFullYear() > (Number(DATA.ano) || 2026);
+  if (anoFechado) { rotulo = 'Fechamento de ' + (Number(DATA.ano) || 2026); }
+  else if (uteis <= 1) { rotulo = 'Dados em dia'; }
   else if (uteis === 2) { classe = ' dados-aviso'; rotulo = 'Dados há 2 dias úteis'; }
   else { classe = ' dados-velho'; rotulo = 'Dados desatualizados · ' + uteis + ' dias úteis'; }
   txt.textContent = rotulo;
@@ -901,6 +903,7 @@ const DATA = JSON.parse(__dataXhr.responseText);
     const velho = datas.slice().sort((a, b) => a[1].localeCompare(b[1]))[0];
     dica += '\nIndicador com data mais antiga: ' + velho[0] + ' (' + fmt(paraDia(velho[1])) + ').';
   }
+  if (anoFechado) dica = 'O painel mostra o fechamento de ' + (Number(DATA.ano) || 2026) + '. O novo ano começa quando chegar o primeiro export do ano.\n' + dica;
   box.title = dica;
 })();
 const MESES = DATA.mv.meses;
@@ -910,7 +913,12 @@ const MESES = DATA.mv.meses;
 // padrão de exibição — as metas de todos os indicadores já vão até dezembro, mas o "realizado"
 // só existe até o mês corrente; sem esse teto, as páginas abririam mostrando o acumulado do ANO
 // INTEIRO (meta de dezembro) em vez do acumulado até hoje.
-const MES_ATUAL_IDX = new Date().getMonth();
+// Ano a que os dados pertencem (campo DATA.ano; até 2026 não existia, então 2026). Se o relógio já estiver num ano
+// POSTERIOR ao dos dados (ex.: 01/01/2027 com o data.json ainda de 2026), o painel mostra o ano FECHADO (dezembro)
+// em vez de voltar para janeiro de 2026 (plano da virada, item 11).
+const ANO_DADOS = Number(DATA.ano) || 2026;
+const ANO_ENCERRADO = new Date().getFullYear() > ANO_DADOS;
+const MES_ATUAL_IDX = new Date().getFullYear() === ANO_DADOS ? new Date().getMonth() : (ANO_ENCERRADO ? 11 : 0);
 
 // ---------- Selo "Atualizado até" (calculado em tempo de render, direto do DATA — nunca fica desatualizado sozinho) ----------
 // Compara o último mês disponível de um indicador com o mês mais avançado que existe em QUALQUER indicador do painel.
@@ -994,6 +1002,7 @@ const SIGOP_LINKS = {
 SIGOP_LINKS.ppag = SIGOP_LINKS.pog;
 SIGOP_LINKS.esforco_furto = 'https://intranet.policiamilitar.mg.gov.br/lite/estatisticas/web/?type=reds&nature=geral&isSum=true&isRuralArea=false&temporal=year&isComparing=false&year=2026&unidadeArea4=15%20RPM&unidadeArea5=70%20BPM&naturezas=C01155%20-%20FURTO';
 SIGOP_LINKS.idob = 'https://intranet.policiamilitar.mg.gov.br/lite/estatisticas/web/?type=rat&nature=geral&isSum=true&isRuralArea=false&temporal=year&isComparing=false&year=2026&unidadeRegistro4=15%20RPM&unidadeRegistro5=70%20BPM&municipios=310100;310270;310340;311700;311950;312235;313330;313400;314140;314630;314870;315217;317160&nomeOperacao=0-ERACAO%20BOEMIA;0OPERACAO%20BOEMIA;ACAOOPERACAO%20EM%20AREA%20URBANA%20%20-OPERACAO%20BOEMIA;BOEMIA;OOERACAO%20BOEMIA;OP%20BOEMIA;OPERACAO%20%20%20BOEMIA;OPERACAO%20BATIDA%20POLICIALOPERACAO%20BOEMIA;OPERACAO%20BOEMIA;OPERACAO%20BOEMIA%20%20SEMANA%20NACIONAL%20DO%20TRANSITO;OPERACAO%20BOEMIA%20OPERACAO%20SEMANA%20NACIONAL%20DE%20TRANSITO;OPERACAO%20BOEMIAPOLICIA%20MILITAR%20DE%20MINAS%20GERAIS%20250%20ANOS;OPRACAO%20BOEMIA';
+Object.keys(SIGOP_LINKS).forEach((k) => { SIGOP_LINKS[k] = SIGOP_LINKS[k].replace('year=2026', 'year=' + ANO_DADOS); }); // o ano da consulta acompanha o ano dos dados
 
 const SIGOP_LABELS = {
   mv: 'MV',
@@ -1044,7 +1053,8 @@ function dataAtualizacaoIndicador(d) {
 }
 function diasCorridosAteOntem(dataAtualizacao) {
   const agora = new Date();
-  const diasNoMes = new Date(agora.getFullYear(), MES_ATUAL_IDX + 1, 0).getDate();
+  const diasNoMes = new Date(ANO_DADOS, MES_ATUAL_IDX + 1, 0).getDate();
+  if (ANO_ENCERRADO) return { diasNoMes, diaRef: diasNoMes + 1, diasDecorridos: diasNoMes, semRegistro: false }; // ano fechado: o mês exibido (dezembro) está inteiro decorrido
   let diaRef, semRegistro = false;
   if (dataAtualizacao instanceof Date && !isNaN(dataAtualizacao.getTime())) {
     const mesmoMes = dataAtualizacao.getFullYear() === agora.getFullYear() && dataAtualizacao.getMonth() === MES_ATUAL_IDX;
@@ -1168,6 +1178,10 @@ function legendaCumprimentoHtml() {
 
 // ---- Home, onda 3 ----
 const HOME_VD_MES_INICIO = 9; // igual à Auditoria: ocorrências de Violência Doméstica a partir de Setembro/2026
+// O data.json guarda UM ano só (DATA.ano). O RPPM começou em 01/09/2026: em 2026 vale o mês (>= setembro); em 2027 em diante toda ocorrência é posterior ao RPPM.
+const vdNoRppm = (o) => ANO_DADOS > 2026 || o.m >= HOME_VD_MES_INICIO;
+const VD_INICIO_NOME = ANO_DADOS > 2026 ? 'Janeiro' : (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1];
+const VD_INICIO_ROT = ANO_DADOS > 2026 ? 'Janeiro/' + ANO_DADOS : 'Setembro/2026';
 function homeBarraHtml() {
   return `<div class="home-barra" id="homeBarra"><div class="atalhos" role="navigation" aria-label="Seções da Home">
     <button type="button" class="atalho on" data-alvo="home-atencao">Atenção agora</button>
@@ -1210,7 +1224,7 @@ async function homeVdCarregar() {
   Object.keys(sit.porCidade).forEach(m => { if (sit.porCidade[m].v > 0) porCidade[m] = sit.porCidade[m].v; });
   const total = lista.length || 1, pc = (n) => (n / total * 100).toFixed(1);
   const topo = Object.entries(porCidade).sort((x, y) => y[1] - x[1]).slice(0, 5);
-  const mesIni = (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1];
+  const mesIni = VD_INICIO_NOME;
   alvo.innerHTML = `<div class="hd"><b>Violência Doméstica</b><span>${lista.length} ocorrência(s) de contexto VD desde ${mesIni} · situação dos casos no RPPM</span></div>
     <div class="vd-barra" aria-hidden="true"><i style="width:${pc(c.v)}%;background:var(--alert)"></i><i style="width:${pc(c.a)}%;background:var(--caution)"></i><i style="width:${pc(c.z)}%;background:#5b9bd5"></i><i style="width:${pc(c.g)}%;background:var(--signal)"></i></div>
     <div class="vd-contadores">
@@ -1988,7 +2002,7 @@ function renderIndicatorPage(key, title, localKey, faixaKey, higherIsBetter=fals
       return `<tr class="vd-row-${sem}" data-tags="${tags}" data-busca="${msgEsc(((o.r || '') + ' ' + end + ' ' + (o.n || '') + ' ' + (o.c || '') + ' ' + (o.alvo || '') + ' ' + (o.obj || []).join(' ')).toLowerCase())}"><td data-l="Situação">${situacao}</td><td data-l="Data / REDS">${msgEsc(o.d)}${o.h ? ' ' + msgEsc(o.h) : ''}<br><small>${msgEsc(o.r)}</small></td><td data-l="Município">${msgEsc(cid)}</td><td data-l="Natureza / Causa">${msgEsc(acentuaNat(o.n))}${o.c ? '<br><small>' + msgEsc(o.c) + '</small>' : ''}</td>${colAlvo}<td data-l="Local / Meio">${msgEsc(o.loc) || '—'}${o.meio ? '<br><small>' + msgEsc(o.meio) + '</small>' : ''}</td><td data-l="Endereço" class="larga">${msgEsc(end) || '—'}</td><td data-l="Marcadores">${marc}</td><td data-l="Responsável">${resp}</td><td class="acao">${acao}</td></tr>`;
     };
     const cont = (f) => principais.filter(x => x.sem === f || (f === 'pm' && x.o.pm) || (f === 'preso' && x.o.p) || (f === 'vdctx' && x.vdCtx) || (f === 'vdend' && x.nVd > 0) || (f === 'reinc' && x.reinc) || (f === 'arma' && x.o.a) || (f === 'carga' && /CARGA/i.test(x.o.alvo || '')) || (f === 'veiculo' && /VEICULO/i.test(x.o.alvo || ''))).length;
-    let h = `<div class="vd-recorte">Contando a partir de ${(DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1]} e os casos antigos já abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}. A situação é a do caso de visita à vítima (Crimes Violentos): vermelho = sem caso ou novo, amarelo = em acompanhamento, verde = encerrado.</div>`;
+    let h = `<div class="vd-recorte">Contando a partir de ${VD_INICIO_NOME} e os casos antigos já abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}. A situação é a do caso de visita à vítima (Crimes Violentos): vermelho = sem caso ou novo, amarelo = em acompanhamento, verde = encerrado.</div>`;
     const chips = [['todos', 'Todas', principais.length], ['vermelho', '✕ Sem caso/novo', cont('vermelho')], ['amarelo', '! Em acompanhamento', cont('amarelo')], ['verde', '✓ Encerrados', cont('verde')]];
     if (!ehPa) chips.push(['pm', 'Policial vítima', cont('pm')]); else chips.push(['carga', 'Roubo de carga', cont('carga')], ['veiculo', 'Roubo de veículo', cont('veiculo')]);
     chips.push(['preso', 'Autor preso', cont('preso')], ['vdctx', 'Contexto VD', cont('vdctx')], ['vdend', 'VD no endereço', cont('vdend')], ['reinc', 'Endereço reincidente', cont('reinc')], ['arma', 'Com arma', cont('arma')]);
@@ -3365,7 +3379,7 @@ async function vdSituacaoCasos() {
   const vd = DATA.violencia_domestica, lista = [];
   MUNICIPIOS_CANONICAL.forEach(nome => {
     const k = Object.keys(vd.ocorrencias || {}).find(x => normMun(x) === normMun(nome));
-    (k ? vd.ocorrencias[k] : []).filter(o => o.m >= HOME_VD_MES_INICIO).forEach(o => lista.push({ mun: nome, o }));
+    (k ? vd.ocorrencias[k] : []).filter(vdNoRppm).forEach(o => lista.push({ mun: nome, o }));
   });
   const casos = await ppvdBuscarCasosVD(lista.map(x => x.o.r).filter(Boolean));
   const novo = () => ({ v: 0, a: 0, z: 0, g: 0, semCaso: 0, atrasados: 0 });
@@ -3417,7 +3431,7 @@ function renderViolenciaDomesticaPage() {
   const ranking = municipiosData.slice().sort((a, b) => b.taxa_100k - a.taxa_100k);
   const comSituacao = ppvdDadosRestritosLiberados();
   const munFiltroAtual = normMun(getMunFiltro());
-  html += `<div class="vd-recorte">Clique numa cidade para ver os casos dela abaixo.${comSituacao ? ' As colunas de situação contam as ocorrências desde ' + (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1] + ' pelo semáforo dos casos no RPPM.' : ''}</div>`;
+  html += `<div class="vd-recorte">Clique numa cidade para ver os casos dela abaixo.${comSituacao ? ' As colunas de situação contam as ocorrências desde ' + VD_INICIO_NOME + ' pelo semáforo dos casos no RPPM.' : ''}</div>`;
   html += `<div class="table-wrap"><table class="data-table" id="vdRanking"><thead><tr><th>Ranking</th><th style="text-align:left">Município</th><th>Pop.</th><th>Ocorrências (${d.periodo_dados})</th><th>Taxa/100k hab.</th><th>Endereços Reincid.</th>${comSituacao ? '<th title="Novos ou em atraso">✕ Novos/atraso</th><th title="Atendimento iniciado">! Iniciado</th><th title="Em acompanhamento">◆ Acomp.</th><th title="Estabilizados">✓ Estab.</th>' : ''}</tr></thead><tbody>`;
   const sitVazia = comSituacao ? '<td class="sit-cel z" data-s="v">·</td><td class="sit-cel z" data-s="a">·</td><td class="sit-cel z" data-s="z">·</td><td class="sit-cel z" data-s="g">·</td>' : '';
   ranking.forEach((m, i) => {
@@ -3485,7 +3499,7 @@ function renderViolenciaDomesticaPage() {
     // Recorte padrão (acumulado): casos do RPPM + ocorrências recentes. As ocorrências SEM caso anteriores a Setembro
     // ficam num histórico recolhido (o RPPM só existe desde Ago/Set).
     const casoDe = (o) => (o.r ? (casosMap[o.r] || null) : null);
-    const antes = (o) => o.m < HOME_VD_MES_INICIO; // anterior ao RPPM: finalizado (verde), visitas sem registro no sistema
+    const antes = (o) => !vdNoRppm(o); // anterior ao RPPM: finalizado (verde), visitas sem registro no sistema
     const velhoSemCaso = (o) => antes(o) && !casoDe(o);
     const semDe = (o) => { if (velhoSemCaso(o)) return 'verde'; const c = casoDe(o); return c ? ppvdSemaforoVD(c) : 'sem'; };
     const principais = periodo === 'acum' ? lista.filter(o => !velhoSemCaso(o)) : lista;
@@ -3528,7 +3542,7 @@ function renderViolenciaDomesticaPage() {
     };
     const cont = { todos: principais.length, vermelho: 0, amarelo: 0, azul: 0, verde: 0, sem: 0 };
     principais.forEach(o => { const x = semDe(o); cont[x === 'vermelho' ? 'vermelho' : x]++; });
-    if (periodo === 'acum') h += `<div class="vd-recorte">Contando a partir de ${(DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1]} e os casos antigos ainda abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}.</div>`;
+    if (periodo === 'acum') h += `<div class="vd-recorte">Contando a partir de ${VD_INICIO_NOME} e os casos antigos ainda abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}.</div>`;
     const chipF = (f, rot) => `<button type="button" data-f="${f}" class="${f === 'todos' ? 'on' : ''}">${rot} <b>${cont[f]}</b></button>`;
     h += `<div class="vd-filtros" id="vdFiltros">${chipF('todos', 'Todos')}${chipF('vermelho', '✕ Novos/atraso')}${chipF('amarelo', '! Iniciado')}${chipF('azul', '◆ Acompanhamento')}${chipF('verde', '✓ Estabilizado')}${chipF('sem', 'Sem caso')}<input type="search" id="vdBusca" placeholder="Buscar REDS, rua ou natureza" aria-label="Buscar na tabela"></div>`;
     h += `<div style="overflow-x:auto" id="vdTabelaBox">${cabecalho}`;
@@ -3582,7 +3596,7 @@ function ppvdStatusLabelOutros(status) {
   return { novo: 'Novo', em_acompanhamento: 'Em acompanhamento', encerrado: 'Encerrado', recusa: 'Recusa' }[status] || status || 'Sem caso';
 }
 const pgBadgeCls = (sem) => (sem === 'verde' ? 'ppvd-badge-verde' : (sem === 'azul' ? 'ppvd-badge-azul' : (sem === 'amarelo' ? 'ppvd-badge-alta' : 'ppvd-badge-critica')));
-const cvAnterior = (o) => o.m < HOME_VD_MES_INICIO;
+const cvAnterior = (o) => !vdNoRppm(o);
 const reAnterior = (e) => e.dias_desde_ultimo != null && (Date.now() - e.dias_desde_ultimo * 86400000) < PPVD_DESDE_MS;
 const reChave = (nome, e) => [nome, e.b || '', e.l || '', e.nu || ''].join('|');
 async function ppvdBuscarCasosOutros(modalidade) {
@@ -3643,7 +3657,7 @@ function renderCrimesViolentosPage() {
   html += `</div>`;
 
   html += `<div class="page-title" style="margin-top:34px;font-size:16px">Ranking por Município (taxa por 100 mil habitantes)</div>`;
-  html += `<div class="vd-recorte">Clique numa cidade para ver as ocorrências dela abaixo.${comSituacao ? ' As colunas de situação contam as ocorrências desde ' + (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1] + ' e os casos antigos já abertos no RPPM.' : ''}</div>`;
+  html += `<div class="vd-recorte">Clique numa cidade para ver as ocorrências dela abaixo.${comSituacao ? ' As colunas de situação contam as ocorrências desde ' + VD_INICIO_NOME + ' e os casos antigos já abertos no RPPM.' : ''}</div>`;
   const ranking = municipiosData.slice().sort((a, b) => b.taxa_100k - a.taxa_100k);
   const munFiltroAtual = normMun(getMunFiltro());
   html += `<div class="table-wrap"><table class="data-table" id="cvRanking"><thead><tr><th>Ranking</th><th style="text-align:left">Município</th><th>Pop.</th><th>Vítimas (${d.periodo_dados})</th><th>Taxa/100k hab.</th>${comSituacao ? '<th title="Sem caso ou novo">✕ Sem caso/novo</th><th title="Em acompanhamento">! Acomp.</th><th title="Encerrados">✓ Encerr.</th>' : ''}</tr></thead><tbody>`;
@@ -3723,7 +3737,7 @@ function renderCrimesViolentosPage() {
       return `<tr class="vd-row-${sem}" data-tags="${tags}" data-busca="${msgEsc(((o.r || '') + ' ' + end + ' ' + (o.n || '') + ' ' + (o.c || '')).toLowerCase())}"><td data-l="Situação">${situacao}</td><td data-l="REDS / Data">${msgEsc(o.r || '—')}<br><small>${o.d}</small></td><td data-l="Natureza / Gravidade">${msgEsc(o.n)}<br>${gravBadge(o.g)}${o.c ? '<br><small>' + msgEsc(o.c) + '</small>' : ''}</td><td data-l="Endereço" class="larga">${msgEsc(end) || '—'}</td><td data-l="Marcadores">${marc}</td><td data-l="Responsável">${resp}</td><td class="acao">${acao}</td></tr>`;
     };
     const cont = (f) => principais.filter(o => semDe(o) === f || o.g === f || (f === 'arma' && o.a) || (f === 'prisao' && o.p) || (f === 'vd' && vdNoEndereco(nome, o, o.r) > 0)).length;
-    if (periodo === 'acum') h += `<div class="vd-recorte">Contando a partir de ${(DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1]} e os casos antigos já abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}.</div>`;
+    if (periodo === 'acum') h += `<div class="vd-recorte">Contando a partir de ${VD_INICIO_NOME} e os casos antigos já abertos no RPPM: ${principais.length} ocorrência(s)${historico.length ? ` · ${historico.length} anterior(es) ao RPPM, sem caso, ficam finalizadas (verde) no histórico abaixo` : ''}.</div>`;
     h += pgFiltrosHtml('cvFiltros', [['todos', 'Todas', principais.length], ['vermelho', '✕ Sem caso/novo', cont('vermelho')], ['amarelo', '! Em acompanhamento', cont('amarelo')], ['verde', '✓ Encerrados', cont('verde')], ['critica', 'Crítica', cont('critica')], ['arma', 'Com arma', cont('arma')], ['vd', 'VD no endereço', cont('vd')]], 'Buscar REDS, rua, natureza ou causa');
     h += `<div style="overflow-x:auto" id="cvTabelaBox">${cabecalho}`;
     h += principais.length ? principais.map(linha).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Nenhum crime violento no período selecionado.</td></tr>`;
@@ -3758,7 +3772,7 @@ function renderReincidenciaPage() {
   html += `</div>`;
 
   html += `<div class="page-title" style="margin-top:34px;font-size:16px">Ranking por Município (Nº de Endereços Reincidentes)</div>`;
-  html += `<div class="vd-recorte">Clique numa cidade para ver os endereços dela abaixo.${comSituacao ? ' As colunas de situação contam os endereços com chamado desde ' + (DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1] + ' e os casos antigos já abertos no RPPM.' : ''}</div>`;
+  html += `<div class="vd-recorte">Clique numa cidade para ver os endereços dela abaixo.${comSituacao ? ' As colunas de situação contam os endereços com chamado desde ' + VD_INICIO_NOME + ' e os casos antigos já abertos no RPPM.' : ''}</div>`;
   const ranking = municipiosData.slice().sort((a, b) => b.enderecos_reincidentes - a.enderecos_reincidentes);
   const munFiltroAtual = normMun(getMunFiltro());
   html += `<div class="table-wrap"><table class="data-table" id="reRanking"><thead><tr><th>Ranking</th><th style="text-align:left">Município</th><th>Pop.</th><th>Endereços Reincidentes</th>${comSituacao ? '<th title="Sem caso ou novo">✕ Sem caso/novo</th><th title="Em acompanhamento">! Acomp.</th><th title="Encerrados">✓ Encerr.</th>' : ''}</tr></thead><tbody>`;
@@ -3826,7 +3840,7 @@ function renderReincidenciaPage() {
       return `<tr class="vd-row-${sem}" data-tags="${tags}" data-busca="${msgEsc((end + ' ' + (e.naturezas || []).join(' ')).toLowerCase())}"><td data-l="Situação">${situacao}</td><td data-l="Endereço" class="larga">${msgEsc(end) || '—'}</td><td data-l="Chamados">${e.q}<br><small>intervalo mín. ${e.intervalo_min_dias != null ? e.intervalo_min_dias + ' dia(s)' : '—'}</small></td><td data-l="Último chamado">${ultimo}</td><td data-l="Naturezas" class="larga">${msgEsc((e.naturezas || []).join(', ')) || '—'}</td><td data-l="Marcadores">${marc}</td><td data-l="Responsável">${resp}</td><td class="acao">${acao}</td></tr>`;
     };
     const cont = (f) => principais.filter(e => semDe(e) === f || (f === 'urgente' && urgenteDe(e)) || (f === 'arma' && e.arma_fogo) || (f === 'tres' && e.q >= 3) || (f === 'multi' && (e.naturezas || []).length >= 2) || (f === 'vd' && vdNoEndereco(nome, e) > 0)).length;
-    h += `<div class="vd-recorte">Contando endereços com chamado desde ${(DATA.mv.meses || MESES)[HOME_VD_MES_INICIO - 1]} e os casos antigos já abertos no RPPM: ${principais.length}${historico.length ? ` · ${historico.length} com último chamado antes do RPPM, sem caso, ficam finalizados (verde) no histórico abaixo` : ''}.</div>`;
+    h += `<div class="vd-recorte">Contando endereços com chamado desde ${VD_INICIO_NOME} e os casos antigos já abertos no RPPM: ${principais.length}${historico.length ? ` · ${historico.length} com último chamado antes do RPPM, sem caso, ficam finalizados (verde) no histórico abaixo` : ''}.</div>`;
     h += pgFiltrosHtml('reFiltros', [['todos', 'Todos', principais.length], ['vermelho', '✕ Sem caso/novo', cont('vermelho')], ['amarelo', '! Em acompanhamento', cont('amarelo')], ['verde', '✓ Encerrados', cont('verde')], ['urgente', 'Urgentes (≤10 dias)', cont('urgente')], ['arma', 'Arma de fogo', cont('arma')], ['tres', '3+ chamados', cont('tres')], ['multi', 'Várias naturezas', cont('multi')], ['vd', 'Com violência doméstica', cont('vd')]], 'Buscar rua, bairro ou natureza');
     h += `<div style="overflow-x:auto" id="reTabelaBox">${cabecalho}`;
     h += principais.length ? principais.map(linha).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">Nenhum endereço reincidente neste município.</td></tr>`;
@@ -5158,7 +5172,7 @@ function auditoriaColetarMetasDiarias(nome, idxAtual) {
 async function renderAuditoriaPage() {
   let html = `<div class="page-title">Painel de Auditoria</div>`;
   html += `<div class="def-box"><b>Uso interno — exige login aprovado</b><br>
-    Reúne, cidade por cidade, o que está "em vermelho" a partir de Setembro/2026: casos de Violência Doméstica fora do prazo de 72h e sem solução final, ocorrências de MV/CVPE/CVPa do mês corrente, e o ritmo diário das metas de Operações (meta/teto do mês ajustado aos dias já corridos). Clique em cada tópico pra abrir os detalhes.</div>`;
+    Reúne, cidade por cidade, o que está "em vermelho" a partir de ${VD_INICIO_ROT}: casos de Violência Doméstica fora do prazo de 72h e sem solução final, ocorrências de MV/CVPE/CVPa do mês corrente, e o ritmo diário das metas de Operações (meta/teto do mês ajustado aos dias já corridos). Clique em cada tópico pra abrir os detalhes.</div>`;
 
   if (!ppvdSupa) {
     html += `<div class="def-box" style="border-color:var(--alert)">Auditoria de Violência Doméstica exige conexão com o Supabase (RPPM), indisponível neste carregamento.</div>`;
@@ -5181,7 +5195,7 @@ async function renderAuditoriaPage() {
     return;
   }
 
-  const MES_LIMITE = 9; // a partir de Setembro/2026
+  // a partir do início do RPPM (Setembro/2026; em 2027 em diante, o ano todo): ver vdNoRppm
   const idxAtual = Math.min(MES_ATUAL_IDX, DATA.mv.meses.length - 1);
   const mesNomeAtual = DATA.mv.meses[idxAtual];
 
@@ -5222,7 +5236,7 @@ async function renderAuditoriaPage() {
   MUNICIPIOS_CANONICAL.forEach(nome => {
     const chaveDados = Object.keys(vdData.ocorrencias).find(k => normMun(k) === normMun(nome));
     const lista = chaveDados ? vdData.ocorrencias[chaveDados] : [];
-    ocorrenciasPorMunicipio[nome] = lista.filter(o => o.m >= MES_LIMITE);
+    ocorrenciasPorMunicipio[nome] = lista.filter(vdNoRppm);
   });
   const todosReds = Object.values(ocorrenciasPorMunicipio).flat().map(o => o.r).filter(Boolean);
   const casosMap = await ppvdBuscarCasosVD(todosReds);
@@ -5274,7 +5288,7 @@ async function renderAuditoriaPage() {
     htmlCidades += `<details style="padding-top:2px" ${flagged.length ? 'open' : ''}>
       <summary style="cursor:pointer;padding:4px 0;font-weight:600">Violência Doméstica ${flagged.length ? `<span class="ppvd-badge ppvd-badge-critica">${flagged.length}</span>` : '<span class="ppvd-badge ppvd-badge-verde">0</span>'}</summary>`;
     if (flagged.length === 0) {
-      htmlCidades += `<div class="def-box">Nenhum caso de VD em vermelho (sem caso, aberto ou prazo vencido) em ${nome} desde Setembro/2026.</div>`;
+      htmlCidades += `<div class="def-box">Nenhum caso de VD em vermelho (sem caso, aberto ou prazo vencido) em ${nome} desde ${VD_INICIO_ROT}.</div>`;
     } else {
       htmlCidades += `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th style="text-align:left">Nº REDS</th><th style="text-align:left">Data do Fato</th><th>Em Aberto</th><th style="text-align:left">Bairro/Logradouro</th><th style="text-align:left">Responsável</th><th>Status</th><th style="text-align:left">Problema</th></tr></thead><tbody>`;
       const nAnd = flagged.filter(x => x.sem === 'amarelo').length;
@@ -7563,9 +7577,9 @@ function resumoTexto(r) {
 async function resumoDoDiaPorCidade() {
   await ppvdCarregarDadosRestritos();
   if (!ppvdDadosRestritosLiberados()) throw new Error('Dados restritos indisponíveis (entre com sua conta aprovada).');
-  const MES_LIMITE = 9, idxAtual = Math.min(MES_ATUAL_IDX, DATA.mv.meses.length - 1), vd = DATA.violencia_domestica;
+  const idxAtual = Math.min(MES_ATUAL_IDX, DATA.mv.meses.length - 1), vd = DATA.violencia_domestica;
   const lista = {};
-  MUNICIPIOS_CANONICAL.forEach(nome => { const k = Object.keys(vd.ocorrencias || {}).find(x => normMun(x) === normMun(nome)); lista[nome] = (k ? vd.ocorrencias[k] : []).filter(o => o.m >= MES_LIMITE); });
+  MUNICIPIOS_CANONICAL.forEach(nome => { const k = Object.keys(vd.ocorrencias || {}).find(x => normMun(x) === normMun(nome)); lista[nome] = (k ? vd.ocorrencias[k] : []).filter(vdNoRppm); });
   const casosMap = await ppvdBuscarCasosVD(Object.values(lista).flat().map(o => o.r).filter(Boolean));
   const out = {};
   MUNICIPIOS_CANONICAL.forEach(nome => {
