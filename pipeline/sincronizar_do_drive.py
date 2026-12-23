@@ -5,12 +5,12 @@ A versão que roda de verdade é a do Drive; este espelho só existe pra ter his
 """
 import filecmp, os, shutil, sys
 
-DRIVE = r'C:\Users\cadu0\Claude\Projects\p3\DRIVE p3\11_ESTATISTICA_E_ANALISE_CRIMINAL\BASE_DADOS_70BPM'
+DRIVE = os.environ.get('BASE_DADOS_70BPM', '')  # defina a variável de ambiente BASE_DADOS_70BPM com a pasta do Drive
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ARQUIVOS = ['ano_ref.py', 'virada_ano.py', 'gera_idob.py', 'aggregate.py', 'aggregate_grave.py', 'driver_grave.py', 'publicar_restrito.py', 'ajustes_manuais.py', 'leitura_csv.py']
 
 if not os.path.isdir(DRIVE):
-    sys.exit('Pasta do Drive não encontrada: ' + DRIVE)
+    sys.exit('Defina a variável de ambiente BASE_DADOS_70BPM com a pasta do Drive (achada: ' + repr(DRIVE) + ')')
 
 for nome in ARQUIVOS:
     origem, destino = os.path.join(DRIVE, nome), os.path.join(AQUI, nome)

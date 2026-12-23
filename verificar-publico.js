@@ -7,7 +7,7 @@
 // Uso:  node verificar-publico.js [caminho/do/data.json]
 // Roda automaticamente no pre-commit local (ver pipeline/README.md).
 const fs = require('fs');
-const arquivo = process.argv[2] || 'data.json';
+const arquivo = process.argv.slice(2).find(a => !a.startsWith('--')) || 'data.json';
 const texto = fs.readFileSync(arquivo, 'utf8');
 const problemas = [];
 
@@ -38,3 +38,25 @@ if (problemas.length) {
   process.exit(1);
 }
 console.log('✔ ' + arquivo + ': sem REDS, sem campos de endereço e sem acento quebrado (seguro pra publicar).');
+
+// Varredura do REPOSITÓRIO inteiro (arquivos versionados): o repositório é público, então nº de REDS
+// real em comentário, teste ou documentação também vaza. Nº fictício de teste usa 000000 (ex.: 2026-000000123-001).
+// Ativada com --repo (o npm test usa).
+if (process.argv.includes('--repo')) {
+  const { execSync } = require('child_process');
+  const lista = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const ext = /\.(js|mjs|ts|py|md|html|json|yml|yaml|txt|webmanifest)$/i;
+  const vazou = [];
+  for (const f of lista) {
+    if (f === 'data.json' || !ext.test(f) || f === 'package-lock.json') continue;
+    let t; try { t = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const m = (t.match(/20\d\d-\d{9}-\d{3}/g) || []).filter(r => !/^20\d\d-0{6}\d{3}-/.test(r));
+    if (m.length) vazou.push(f + ' (' + m.length + ')');
+  }
+  if (vazou.length) {
+    console.error('✖ BLOQUEADO — nº de REDS real em arquivo do repositório público (use 2026-000000NNN-001 nos testes):');
+    vazou.forEach(v => console.error('   - ' + v));
+    process.exit(1);
+  }
+  console.log('✔ repositório: nenhum nº de REDS real nos arquivos versionados.');
+}

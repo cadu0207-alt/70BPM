@@ -10,7 +10,7 @@ Por que este script existe: essas 4 páginas foram sempre reconstruídas do zero
 via script Python ad-hoc dentro da conversa — nunca persistidas. Isso significa que toda
 rodada da rotina diária (`atualizacao-diaria-dashboard-70bpm`) pulava essas 4 páginas
 ("fora de escopo por tempo"), mesmo quando o export TODOS OS B.O já tinha dado novo — foi
-exatamente esse gap que deixou o homicídio de Medina (14/08/2026, REDS 2026-037389458-001)
+exatamente esse gap que deixou o homicídio de Medina (14/08/2026, REDS omitido)
 de fora do painel por alguns dias. Ver memórias:
   - project_p3_vd_metodologia_u33004.md (Violência Doméstica via natureza U33004)
   - project_p3_gut_crimes_violentos_reincidencia.md (Crimes Violentos + Reincidência)
@@ -90,7 +90,7 @@ def build_homicidios_tentativas(rows, municipios_order, n_meses):
     separado por TENTADO_CONSUMADO_PRINCIPAL — só CONSUMADO conta como Homicídio/Feminicídio
     de verdade (bate com IMV_TOTAL, o flag oficial do SiGOp); TENTADO vira "Tentativa de X".
     CASO CONSUMADO exige também IMV_TOTAL=='1' (mesmo critério do indicador oficial) — existe
-    pelo menos 1 REDS (2026-016952692-001, Pedra Azul, 14/04/2026, causa "Sofrimento Mental")
+    pelo menos 1 REDS (REDS omitido, Pedra Azul, 14/04/2026, causa "Sofrimento Mental")
     com natureza Homicídio consumado mas IMV_TOTAL=0 (provável óbito não classificado como
     homicídio pela PM apesar da natureza registrada assim) — ele fica de fora do KPI oficial
     mas segue aparecendo na lista de ocorrências como "Homicídio" pra não sumir da visão
@@ -130,7 +130,7 @@ def build_homicidios_tentativas(rows, municipios_order, n_meses):
                 homic_mes[mi] += 1
                 by_muni_homic[muni][mi] += 1
             else:
-                conta_no_kpi = False  # ex.: Pedra Azul 2026-016952692-001 — fica fora do KPI, mas aparece na lista
+                conta_no_kpi = False  # ex.: Pedra Azul (REDS omitido) — fica fora do KPI, mas aparece na lista
 
         arma = False
         try:

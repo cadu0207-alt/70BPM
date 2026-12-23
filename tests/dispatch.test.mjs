@@ -135,7 +135,7 @@ console.log('\n[6] Resumo do dia por cidade (enviado pelo administrador)');
   checa(comum.status === 403 && !w.enviados.length, 'usuário comum não envia resumo (403)');
   const semAuth = await lerJson(await handle(post({ action: 'resumo', resumos: R }, { 'x-pipeline-token': 'errado' }), w.deps));
   checa(semAuth.status === 401 && !w.enviados.length, 'sem token válido nem login de administrador: 401');
-  const reds = await lerJson(await handle(post({ action: 'resumo', resumos: { ARACUAI: 'caso 2026-043622226-001 atrasado' } }, { Authorization: 'Bearer eyADM' }), w.deps));
+  const reds = await lerJson(await handle(post({ action: 'resumo', resumos: { ARACUAI: 'caso 2026-000000999-001 atrasado' } }, { Authorization: 'Bearer eyADM' }), w.deps));
   checa(reds.status === 400 && /REDS/.test(reds.error), 'texto com nº de REDS é recusado');
   const desconhecida = await lerJson(await handle(post({ action: 'resumo', resumos: { 'Cidade Fantasma': 'x' } }, { Authorization: 'Bearer eyADM' }), w.deps));
   checa(desconhecida.status === 400, 'município desconhecido é recusado');

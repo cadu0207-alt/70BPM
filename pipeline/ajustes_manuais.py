@@ -3,7 +3,7 @@
 """
 ajustes_manuais.py — correções aprovadas em auditoria que a fonte (SiGOp) ainda não refletiu.
 
-Caso de uso (2026-10-09): MV de Virgem da Lapa (REDS 2026-043622226-001, "lesão corporal" marcada
+Caso de uso (2026-10-09): MV de Virgem da Lapa (REDS omitido, "lesão corporal" marcada
 como MV por erro de cadastro do boletim). A auditoria aprovou a retirada, mas o export do SiGOp
 continua trazendo o MV até alguém corrigir o REDS lá. Como a rotina SOBRESCREVE a célula com o que
 vem da fonte, uma edição manual no data.json voltaria na próxima rodada.

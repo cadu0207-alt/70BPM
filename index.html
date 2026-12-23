@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://qzhhuxzdilwdsulttdhq.supabase.co wss://qzhhuxzdilwdsulttdhq.supabase.co; frame-src https://drive.google.com; object-src 'none'; base-uri 'self'">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.style.display = 'none'; } }</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0f14">
 <link rel="apple-touch-icon" href="assets/pwa/apple-touch-icon.png">
@@ -747,7 +749,7 @@ select.month-select, .mun-filtro-select { background:#fff; color:var(--ink); bor
 #sigopGate { background:rgba(15,13,5,.72); } #sigopGate .sg-box { background:#fff; border-color:var(--khaki-dk); } #sigopGate h2 { color:var(--amber); }
 /* TEMA-PMMG-FIM */
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" integrity="sha384-xPlYsSCG/gQjLwknZeAPdZpraBh7KIZ+GVbdBo3yzz8sCINvO7Kj215CUGYANena" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="nav-backdrop" id="navBackdrop"></div>
@@ -840,10 +842,32 @@ select.month-select, .mun-filtro-select { background:#fff; color:var(--ink); bor
 
 <script>
 const __dataXhr = new XMLHttpRequest();
-__dataXhr.open('GET', 'data.json', false);
-__dataXhr.send(null);
-if (__dataXhr.status !== 200 && __dataXhr.status !== 0) throw new Error('Falha ao carregar data.json: HTTP ' + __dataXhr.status);
-const DATA = JSON.parse(__dataXhr.responseText);
+let __dataTxt = null, __dataReserva = false;
+try {
+  __dataXhr.open('GET', 'data.json', false);
+  __dataXhr.send(null);
+  if (__dataXhr.status !== 200 && __dataXhr.status !== 0) throw new Error('Falha ao carregar data.json: HTTP ' + __dataXhr.status);
+  JSON.parse(__dataXhr.responseText);
+  __dataTxt = __dataXhr.responseText;
+  try { localStorage.setItem('dataJsonReserva', __dataTxt); localStorage.setItem('dataJsonReservaEm', String(Date.now())); } catch (e) {}
+} catch (e) {
+  let reserva = null, em = null;
+  try { reserva = localStorage.getItem('dataJsonReserva'); em = localStorage.getItem('dataJsonReservaEm'); JSON.parse(reserva); } catch (e2) { reserva = null; }
+  if (reserva) {
+    __dataTxt = reserva; __dataReserva = em ? new Date(Number(em)) : true;
+  } else {
+    document.body.innerHTML = '<div style="max-width:560px;margin:15vh auto;padding:24px;font-family:sans-serif;text-align:center"><h2>Não foi possível carregar os dados do painel</h2><p>Atualize a página. Se continuar, tente de novo em alguns minutos ou avise a P3 do 70º BPM.</p></div>';
+    throw e;
+  }
+}
+const DATA = JSON.parse(__dataTxt);
+if (__dataReserva) {
+  const av = document.createElement('div');
+  av.setAttribute('role', 'alert');
+  av.style.cssText = 'position:sticky;top:0;z-index:9999;background:#fff3cd;color:#664d03;border-bottom:1px solid #ffda6a;padding:8px 12px;font-size:14px;text-align:center';
+  av.textContent = 'Sem conexão com os dados novos: mostrando a última cópia salva neste aparelho' + (__dataReserva instanceof Date ? ' (' + __dataReserva.toLocaleString('pt-BR') + ')' : '') + '. Atualize a página quando a internet voltar.';
+  document.body.insertBefore(av, document.body.firstChild);
+}
 // "Dados atualizados em" — antes era um "Gerado em" digitado à mão no HTML (achado por
 // Eduardo em 2026-09-08: ficava parado desde a última vez que alguém lembrou de editar).
 // Agora lê o header Last-Modified da própria resposta HTTP de data.json — reflete quando
@@ -4496,6 +4520,7 @@ function gdoCarregarBiblioteca() {
   return new Promise((ok, erro) => {
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+    s.integrity = 'sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ'; s.crossOrigin = 'anonymous';
     s.onload = ok; s.onerror = () => erro(new Error('Não consegui baixar a biblioteca do PowerPoint (sem internet?).'));
     document.head.appendChild(s);
   });
@@ -5203,7 +5228,7 @@ async function renderAuditoriaPage() {
   const mesNomeAtual = DATA.mv.meses[idxAtual];
 
   // Editor da frase pré-pronta do lembrete de WhatsApp — visível só pro Thomaz
-  // (seuthomaz@gmail.com), a pedido de Eduardo em 2026-09-09. Fica salvo só no
+  // (e-mail dele no cadastro), a pedido de Eduardo em 2026-09-09. Fica salvo só no
   // navegador dele (localStorage), não afeta o texto que os outros militares veem.
   html += `<div id="audTemplateBox"></div>`;
 
@@ -6330,9 +6355,9 @@ function ppvdRenderAuthWidget() {
   } else if (!ppvdPerfil) {
     poe(`<span style="color:var(--amber)">Complete seu cadastro ↓</span>`);
   } else if (!ppvdPerfil.aprovado) {
-    poe(`<span style="color:var(--muted)">${ppvdPerfil.nome} &middot; aguardando aprovação</span> <button class="ppvd-btn" onclick="ppvdSignOut()">Sair</button>`);
+    poe(`<span style="color:var(--muted)">${msgEsc(ppvdPerfil.nome)} &middot; aguardando aprovação</span> <button class="ppvd-btn" onclick="ppvdSignOut()">Sair</button>`);
   } else {
-    poe(`<span style="color:var(--text)">${ppvdPerfil.nome} (${ppvdPerfil.cargo})</span> ` +
+    poe(`<span style="color:var(--text)">${msgEsc(ppvdPerfil.nome)} (${msgEsc(ppvdPerfil.cargo)})</span> ` +
       (ppvdPerfil.is_admin ? `<button class="ppvd-btn" onclick="ppvdOpenAprovacoes()">Aprovações RPPM</button> ` : '') +
       `<button class="ppvd-btn" onclick="ppvdOpenMilitares()">Militares Responsáveis</button> ` +
       `<button class="ppvd-btn" onclick="goToPage('mensagens')">Mensagens<span id="msgBadge"></span></button> ` +
@@ -6388,7 +6413,7 @@ function ppvdRenderCadastroForm() {
 
 function ppvdRenderAguardando() {
   let html = `<div class="page-title">Cadastro enviado ✓</div>`;
-  html += `<div class="def-box">Seu cadastro (<b>${ppvdPerfil ? ppvdPerfil.nome : ''}</b> — ${ppvdPerfil ? ppvdPerfil.cargo : ''}, ${ppvdPerfil ? ppvdPerfil.cidade : ''}) foi salvo. Um administrador (P3) precisa aprovar seu acesso antes de você conseguir ver ou editar casos RPPM — o resto do painel continua disponível normalmente enquanto isso.</div>`;
+  html += `<div class="def-box">Seu cadastro (<b>${ppvdPerfil ? msgEsc(ppvdPerfil.nome) : ''}</b> — ${ppvdPerfil ? msgEsc(ppvdPerfil.cargo) : ''}, ${ppvdPerfil ? msgEsc(ppvdPerfil.cidade) : ''}) foi salvo. Um administrador (P3) precisa aprovar seu acesso antes de você conseguir ver ou editar casos RPPM — o resto do painel continua disponível normalmente enquanto isso.</div>`;
   document.getElementById('main').innerHTML = html;
 }
 
@@ -7110,7 +7135,7 @@ async function ppvdOpenAprovacoes() {
   } else {
     html += `<table class="data-table"><thead><tr><th style="text-align:left">Nome</th><th style="text-align:left">Cargo</th><th style="text-align:left">Cidade</th><th></th></tr></thead><tbody>`;
     pendentes.forEach(p => {
-      html += `<tr><td style="text-align:left">${p.nome}</td><td style="text-align:left">${p.cargo}</td><td style="text-align:left">${p.cidade}</td><td><button class="ppvd-btn ppvd-btn-primary" onclick="ppvdAprovar('${p.user_id}')">Aprovar</button></td></tr>`;
+      html += `<tr><td style="text-align:left">${msgEsc(p.nome)}</td><td style="text-align:left">${msgEsc(p.cargo)}</td><td style="text-align:left">${msgEsc(p.cidade)}</td><td><button class="ppvd-btn ppvd-btn-primary" onclick="ppvdAprovar('${p.user_id}')">Aprovar</button></td></tr>`;
     });
     html += `</tbody></table>`;
   }
@@ -7121,7 +7146,7 @@ async function ppvdOpenAprovacoes() {
     html += `<table class="data-table"><thead><tr><th style="text-align:left">Nome</th><th style="text-align:left">Cargo</th><th style="text-align:left">Cidade</th><th>Admin</th><th>Pode abrir caso VD</th></tr></thead><tbody>`;
     aprovados.forEach(p => {
       const podeBtn = p.is_admin ? '✓ (admin)' : `<button class="ppvd-btn" onclick="ppvdTogglePodeAbrir('${p.user_id}', ${!p.pode_abrir_caso})">${p.pode_abrir_caso ? '✓ Autorizado (clique p/ revogar)' : 'Autorizar'}</button>`;
-      html += `<tr><td style="text-align:left">${p.nome}</td><td style="text-align:left">${p.cargo}</td><td style="text-align:left">${p.cidade}</td><td>${p.is_admin ? '✓' : '—'}</td><td>${podeBtn}</td></tr>`;
+      html += `<tr><td style="text-align:left">${msgEsc(p.nome)}</td><td style="text-align:left">${msgEsc(p.cargo)}</td><td style="text-align:left">${msgEsc(p.cidade)}</td><td>${p.is_admin ? '✓' : '—'}</td><td>${podeBtn}</td></tr>`;
     });
     html += `</tbody></table>`;
   }
@@ -7159,7 +7184,7 @@ async function ppvdOpenMilitares() {
   } else {
     html += `<table class="data-table"><thead><tr><th style="text-align:left">Nome</th><th style="text-align:left">WhatsApp</th><th style="text-align:left">Município</th><th style="text-align:left">Destacamento</th><th style="text-align:left">Pelotão</th><th>Ativa</th><th></th></tr></thead><tbody>`;
     militares.forEach(m => {
-      html += `<tr><td style="text-align:left">${m.nome}</td><td style="text-align:left">${m.whatsapp}</td><td style="text-align:left">${m.municipio || '—'}</td><td style="text-align:left">${m.destacamento || '—'}</td><td style="text-align:left">${m.pelotao || '—'}</td><td>${m.ativo ? '✓' : '—'}</td><td><button class="ppvd-btn" onclick="ppvdToggleMilitar('${m.id}', ${!m.ativo})">${m.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`;
+      html += `<tr><td style="text-align:left">${msgEsc(m.nome)}</td><td style="text-align:left">${msgEsc(m.whatsapp)}</td><td style="text-align:left">${msgEsc(m.municipio || '—')}</td><td style="text-align:left">${msgEsc(m.destacamento || '—')}</td><td style="text-align:left">${msgEsc(m.pelotao || '—')}</td><td>${m.ativo ? '✓' : '—'}</td><td><button class="ppvd-btn" onclick="ppvdToggleMilitar('${m.id}', ${!m.ativo})">${m.ativo ? 'Desativar' : 'Ativar'}</button></td></tr>`;
     });
     html += `</tbody></table>`;
   }
@@ -7206,7 +7231,7 @@ async function ppvdRenderVisitaPublica(token) {
   let html = `<div class="page-title">Registro de Visita — RPPM</div>`;
   html += `<div class="ppvd-card">`;
   html += `<b>REDS:</b> ${info.reds_numero || '—'} &nbsp; <b>Data do fato:</b> ${info.reds_data || '—'} &nbsp; <b>Natureza:</b> ${info.natureza || '—'}<br>`;
-  html += `<b>Município/Bairro:</b> ${info.municipio || ''} — ${info.bairro || ''}<br>`;
+  html += `<b>Município/Bairro:</b> ${msgEsc(info.municipio || '')} — ${msgEsc(info.bairro || '')}<br>`;
   html += `<b>Militar responsável:</b> ${info.militar_responsavel || '—'}`;
   html += `</div>`;
 
