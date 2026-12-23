@@ -58,6 +58,12 @@ _here = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(_here, "entrada")
 DATA_PATH = os.path.join(_here, "data.json")
 N_MESES = 12  # Jan..Dez (expandido em 03/09/2026)
+ANO = 2026  # ano do painel; main() troca por data['ano'] (ano_ref.exigir). Virada 2026->2027, 23/12/2026
+
+
+def hoje_ref():
+    """Hoje, mas nunca depois de 31/12 do ano do painel (fechamento de 2026 feito já em 2027 usa 31/12/2026)."""
+    return min(datetime.date.today(), datetime.date(ANO, 12, 31))
 
 
 def latest_csv(folder):
@@ -168,7 +174,7 @@ def run_idob_boemia(data, report):
     # Jan/Fev (índices 0 e 1) preservados por decisão de Eduardo em 2026-09-09: aqueles
     # meses foram apurados por outro método (fora dessa busca do SiGOp) e não devem ser
     # sobrescritos pelo recálculo — só Março em diante usa o valor novo.
-    IDOB_BOEMIA_PRESERVAR = {0, 1}
+    IDOB_BOEMIA_PRESERVAR = {0, 1} if ANO == 2026 else set()  # só 2026 teve Jan/Fev apurados por outro método
     munis, ch, dr = merge_cell_dict(data['idob']['municipios'], by_muni, 'qop_mes', 'qop_acum', preservar_indices=IDOB_BOEMIA_PRESERVAR)
     data['idob']['municipios'] = munis
     recompute_totals(data['idob'], 'qop_mes', 'qop_acum', 'total_qtdeop_mes', 'total_qtdeop_acum')
@@ -259,13 +265,13 @@ def periodo_label(total_mes):
     for i, v in enumerate(total_mes):
         if v > 0:
             ultimo = i
-    return f'jan-{MESES_LABEL[ultimo]}/2026'
+    return f'jan-{MESES_LABEL[ultimo]}/{ANO}'
 
 
 def periodo_label_rows(rows):
     """'jan-<mês mais recente do export>/2026' — pros blocos que usam o export inteiro (sem array mensal)."""
     meses = [int(r['MES_NUMERICO']) for r in rows if (r.get('MES_NUMERICO') or '').strip().isdigit()]
-    return f'jan-{MESES_LABEL[max(meses) - 1]}/2026' if meses else None
+    return f'jan-{MESES_LABEL[max(meses) - 1]}/{ANO}' if meses else None
 
 
 def pop_by_muni_from_data(data):
@@ -377,7 +383,7 @@ def run_violencia_domestica(data, rows, report):
     vd['ranking'] = novo['ranking']
     vd['ocorrencias'] = novo['ocorrencias']
     arrasto = 0
-    if int(data.get('ano') or 2026) == 2027:
+    if ANO == 2027:
         # Eduardo, 22/12/2026: a VD de 2026 (agosto em diante) continua na Auditoria de 2027 (ocorrências com y=2026)
         try:
             import virada_ano
@@ -867,7 +873,7 @@ def _fins_de_semana(rows, municipios):
     if not datas:
         return None
     ref = max(datas)
-    d0 = datetime.date(datetime.date.today().year, 1, 1)
+    d0 = datetime.date(ANO, 1, 1)
     sextas = []
     d = d0 + datetime.timedelta(days=(4 - d0.weekday()) % 7)
     while d + datetime.timedelta(days=2) <= ref:
@@ -1043,7 +1049,7 @@ def _semanas(rows, municipios, ref=None):
     if not datas:
         return None
     ref = ref or max(datas)
-    d0 = datetime.date(datetime.date.today().year, 1, 1)
+    d0 = datetime.date(ANO, 1, 1)
     seg = d0 - datetime.timedelta(days=d0.weekday())
     segundas = []
     while seg + datetime.timedelta(days=6) <= ref:
@@ -1123,7 +1129,7 @@ def run_rolezinho_semanas(data, report):
             continue
         sel.append({'DATA_FATO': (r.get('Data/Hora do Fato') or '').strip()[:10], 'MUNICIPIO': _sem_acento_up(r.get('Município do Fato'))})
     nomes = [_sem_acento_up(m['nome']) for m in data['rolezinho']['municipios']]
-    ref = datetime.date.today() - datetime.timedelta(days=1)
+    ref = min(datetime.date.today() - datetime.timedelta(days=1), datetime.date(ANO, 12, 31))
     sem = _semanas(sel, nomes, ref=ref)
     if not sem:
         report['rolezinho_semanas'] = {'skipped': True, 'reason': 'sem datas válidas'}
@@ -1254,8 +1260,8 @@ def _efeitos_reds(r):
 
 
 def _ler_reds_2025():
-    """B.O. (REDS) do ano anterior, da pasta entrada/2025 (mesmo formato do TODOS OS B.O). Sem o arquivo, a Comunicação usa só o ano corrente."""
-    for f in sorted(glob.glob(os.path.join(BASE, '2025', '*.csv')), key=os.path.getmtime, reverse=True):
+    """B.O. (REDS) do ano anterior, da pasta entrada/<ANO-1> (2025 em 2026; 2026 em 2027 — precisa do B.O completo de 2026 em entrada/2026) (mesmo formato do TODOS OS B.O). Sem o arquivo, a Comunicação usa só o ano corrente."""
+    for f in sorted(glob.glob(os.path.join(BASE, str(ANO - 1), '*.csv')), key=os.path.getmtime, reverse=True):
         try:
             rows = read_csv(f, encoding='utf-8')
         except UnicodeDecodeError:
@@ -1266,10 +1272,10 @@ def _ler_reds_2025():
 
 
 def run_comunicacao(data, rows_bo, report):
-    hoje = datetime.date.today()
-    inicio = datetime.date(hoje.year, 1, 1)
+    hoje = hoje_ref()
+    inicio = datetime.date(ANO, 1, 1)
     terr = [_chave_terr(m['nome']) for m in data['mv']['municipios']]
-    saida = {'referencia': hoje.isoformat()}
+    saida = {'referencia': hoje.isoformat(), 'ano': ANO, 'ano_anterior': ANO - 1}
 
     def dia(t):
         try:
@@ -1314,7 +1320,7 @@ def run_comunicacao(data, rows_bo, report):
         if fatos:
             ult_fato = max(fatos)
             corte = datetime.date(ult_fato.year - 1, ult_fato.month, ult_fato.day)
-            comp = {'ate': corte.isoformat(), 'ate_2026': ult_fato.isoformat()}
+            comp = {'ate': corte.isoformat(), 'ate_2026': ult_fato.isoformat(), 'ano': ANO, 'ano_anterior': ANO - 1}  # 'ate_2026' = último fato do ANO atual (nome mantido por compatibilidade)
             for k, col in (('mv', 'IMV_TOTAL'), ('cvpe', 'ICVPE_TOTAL'), ('cvpa', 'ICVPA_TOTAL'), ('furto', 'IFZR')):
                 c = {t: {'ano': 0, 'mes': 0} for t in terr}
                 for r in rows25:
@@ -1566,7 +1572,8 @@ def run_cvpa_ocorrencias(data, report):
 
 def main():
     data = pr.carregar()  # data_completo.json (com blocos restritos); ver publicar_restrito.py
-    ano_ref.exigir(data, BASE)  # trava de ano (virada 2026->2027): confere os exports antes de mexer em qualquer número
+    global ANO
+    ANO = ano_ref.exigir(data, BASE)  # trava de ano (virada 2026->2027): confere os exports antes de mexer em qualquer número
     report = {}
     run_esforco_furto(data, report)
     run_idob_boemia(data, report)

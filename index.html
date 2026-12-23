@@ -917,6 +917,7 @@ const MESES = DATA.mv.meses;
 // POSTERIOR ao dos dados (ex.: 01/01/2027 com o data.json ainda de 2026), o painel mostra o ano FECHADO (dezembro)
 // em vez de voltar para janeiro de 2026 (plano da virada, item 11).
 const ANO_DADOS = Number(DATA.ano) || 2026;
+const ANO_ANT = ANO_DADOS - 1;  // ano anterior (Comunicação: comparativo e recordes)
 const ANO_ENCERRADO = new Date().getFullYear() > ANO_DADOS;
 const MES_ATUAL_IDX = new Date().getFullYear() === ANO_DADOS ? new Date().getMonth() : (ANO_ENCERRADO ? 11 : 0);
 
@@ -2402,7 +2403,7 @@ function renderPOGPage() {
   try { const s = localStorage.getItem('indMes_pog'); if (/^\d+$/.test(s || '') && parseInt(s) <= ultimoIdx) mi = parseInt(s); } catch (e) {}
   const munFiltro = normMun(getMunFiltro());
   const par = (real, lim) => `<span class="par"><b>${real}</b> <span class="ind-lim">/ ${opNum(lim)}</span></span>`;
-  const titulo = (i) => `Operações de POG por frações — ${mesesLocais[i]} de 2026`;
+  const titulo = (i) => `Operações de POG por frações — ${mesesLocais[i]} de ${ANO_DADOS}`;
 
   function linha(nome, rMes, mMes, rAc, mAc, f, atr, extraCls) {
     const lMes = L.mes(mMes, f), lAc = L.acum(mAc, mMes, f), vMes = lMes ? rMes / lMes * 100 : 100, vAc = lAc ? rAc / lAc * 100 : 100;
@@ -2471,7 +2472,7 @@ function renderPPAGPage() {
   let per = pgPeriodoSalvo('indPer_ppag', ultimoIdx);
   let subSel = subs[0].key;
   try { const s = localStorage.getItem('indSub_ppag'); if (subs.some(x => x.key === s)) subSel = s; } catch (e) {}
-  const titulo = (p) => `Policiamento de proximidade — ${p === 'acum' ? 'acumulado até ' + mesesLocais[ultimoIdx] : mesesLocais[parseInt(p)]} de 2026`;
+  const titulo = (p) => `Policiamento de proximidade — ${p === 'acum' ? 'acumulado até ' + mesesLocais[ultimoIdx] : mesesLocais[parseInt(p)]} de ${ANO_DADOS}`;
   const campos = ['realizado_mes', 'meta_mes', 'realizado_acum', 'meta_acum'];
   const pseudoDe = (d, itens) => campos.reduce((o, c) => { o[c] = d.total_mes.map((_, i) => opSoma(itens, c, i)); return o; }, {});
   const pseudoTotal = (d) => ({ realizado_mes: d.total_mes, meta_mes: d.total_meta_mes, realizado_acum: d.total_acum, meta_acum: d.total_meta_acum });
@@ -2634,7 +2635,7 @@ function idobOcorrenciasHtml(dd, munFiltro) {
     const ao_redor = `Dia do fato: <b>${o.ops_dia}</b><br>7 dias antes: <b>${o.ops_7d}</b><br>Última antes: ${o.ultima ? msgEsc(o.ultima) + ' (há ' + o.dias_ultima + ' dia' + (o.dias_ultima === 1 ? '' : 's') + ')' : 'nenhuma no ano'}<br>Bairro: ${bairro}`;
     const marc = [
       !o.ops_dia && !o.ops_7d ? pgMk('Sem Boemia na semana anterior', 'Nenhuma operação Boemia na cidade no dia do fato nem nos 7 dias antes', 'risco') : '',
-      o.ops_bairro_ano === 0 ? pgMk('Bairro sem Boemia no ano', 'Nenhuma operação Boemia registrada nesse bairro em 2026', 'risco') : '',
+      o.ops_bairro_ano === 0 ? pgMk('Bairro sem Boemia no ano', 'Nenhuma operação Boemia registrada nesse bairro em ' + ANO_DADOS + '', 'risco') : '',
       fora ? pgMk('Fora do horário da Boemia', `Fato às ${msgEsc(o.h)}; ${fmtBr(noturna, 0)}% das operações Boemia são de 18h a 6h`, 'risco') : '',
       o.ops_dia ? pgMk('Boemia no dia', 'Houve operação Boemia na cidade no dia do fato') : '',
     ].join('') || '—';
@@ -2654,7 +2655,7 @@ function renderIDOBPage() {
   const vitDe = (m, suf, i) => m['mv' + suf][i] + m['cvpe' + suf][i] + m['cvpa' + suf][i];
   const mostrar = (v) => Math.max(0, v);
   const par = (real, lim) => `<span class="par"><b>${real}</b> <span class="ind-lim">/ ${lim}</span></span>`;
-  const titulo = (i) => `Indicador de Desempenho da Operação Boemia (IDOB) — ${mesesLocais[i]} de 2026`;
+  const titulo = (i) => `Indicador de Desempenho da Operação Boemia (IDOB) — ${mesesLocais[i]} de ${ANO_DADOS}`;
 
   function celulaIdob(q, v) {
     const sub = `${q} op.${v ? ' · ' + v + ' vít.' : ''}`;
@@ -2804,7 +2805,7 @@ function renderITVDPage() {
     return html;
   }
 
-  let html = `<div class="page-title">Indicador de Combate ao Tráfico e Violência Relacionada às Drogas (ITVD) em ${mesesLocais[mi]} de 2026</div>`;
+  let html = `<div class="page-title">Indicador de Combate ao Tráfico e Violência Relacionada às Drogas (ITVD) em ${mesesLocais[mi]} de ${ANO_DADOS}</div>`;
   html += `<div class="def-box"><span class="formula">ITVD = [Total de REDS Tráfico e Uso &minus; (REDS de MV + CVPe + CVPa) &times; 2] &divide; Total de REDS Tráfico e Uso &times; 100</span><span class="polarity">Polaridade: quanto maior (%), melhor &mdash; valores positivos indicam impacto preventivo, negativos mostram que houve mais crimes, exigindo ajuste no esforço policial. Sem REDS de Tráfico/Uso no período = 100% (sem problema a resolver, positivo).</span></div>`;
   html += `<select class="month-select" id="itvdMonthSel">`;
   mesesLocais.forEach((m,i) => html += `<option value="${i}" ${i===mi?'selected':''}>${m}</option>`);
@@ -2883,7 +2884,7 @@ function cavOcorrenciasHtml(dd, munFiltro) {
     const ao_redor = `Dia do fato: <b>${o.ops_dia}</b><br>7 dias antes: <b>${o.ops_7d}</b><br>Última antes: ${o.ultima ? msgEsc(o.ultima) + ' (há ' + o.dias_ultima + ' dia' + (o.dias_ultima === 1 ? '' : 's') + ')' : 'nenhuma no ano'}<br>Bairro: ${bairro}`;
     const marc = [
       !o.ops_dia && !o.ops_7d ? pgMk('Sem Cavalo de Aço na semana anterior', 'Nenhuma operação de Cavalo de Aço na cidade no dia do fato nem nos 7 dias antes', 'risco') : '',
-      o.ops_bairro_ano === 0 ? pgMk('Bairro sem Cavalo de Aço no ano', 'Nenhuma operação de Cavalo de Aço registrada nesse bairro em 2026', 'risco') : '',
+      o.ops_bairro_ano === 0 ? pgMk('Bairro sem Cavalo de Aço no ano', 'Nenhuma operação de Cavalo de Aço registrada nesse bairro em ' + ANO_DADOS + '', 'risco') : '',
       o.ops_dia ? pgMk('Cavalo de Aço no dia', 'Houve operação de Cavalo de Aço na cidade no dia do fato') : '',
       o.moto ? pgMk('Motocicleta', 'Há motocicleta roubada no registro') : '',
       o.h === '00:00' ? pgMk('Hora 00:00', 'O horário 00:00 pode ser horário não informado no REDS') : '',
@@ -2902,7 +2903,7 @@ function renderCavaloAcoPage() {
   try { const s = localStorage.getItem('indMes_cavaloaco'); if (/^\d+$/.test(s || '') && parseInt(s) <= ultimoIdx) mi = parseInt(s); } catch (e) {}
   const munFiltro = normMun(getMunFiltro());
   const par = (real, lim) => `<span class="par"><b>${real}</b> <span class="ind-lim">/ ${lim}</span></span>`;
-  const titulo = (i) => `Operação Cavalo de Aço — ${mesesLocais[i]} de 2026`;
+  const titulo = (i) => `Operação Cavalo de Aço — ${mesesLocais[i]} de ${ANO_DADOS}`;
 
   // ---- meta de operações (no mês em andamento a meta é proporcional aos dias já fechados; piso, arredonda para baixo) ----
   function linhaMeta(nome, rM, mM, rA, mA, f, atr, cls) {
@@ -3027,7 +3028,7 @@ function renderRolezinhoPage() {
   try { const s = localStorage.getItem('indMes_rolezinho'); if (/^\d+$/.test(s || '') && parseInt(s) <= ultimoIdx) mi = parseInt(s); } catch (e) {}
   const munFiltro = normMun(getMunFiltro());
   const par = (real, lim) => `<span class="par"><b>${real}</b> <span class="ind-lim">/ ${lim}</span></span>`;
-  const titulo = (i) => `Operação Rolezinho — ${mesesLocais[i]} de 2026`;
+  const titulo = (i) => `Operação Rolezinho — ${mesesLocais[i]} de ${ANO_DADOS}`;
 
   // no mês em andamento a meta é proporcional aos dias já fechados (piso, arredonda para baixo)
   function linhaMeta(nome, rM, mM, rA, mA, f, atr, cls) {
@@ -3105,7 +3106,7 @@ function renderEsforcoFurtoPage() {
     return html;
   }
 
-  let html = `<div class="page-title">Indicadores de Esforço — Prisões de Autores de Furto em ${mesesLocais[mi]} de 2026</div>`;
+  let html = `<div class="page-title">Indicadores de Esforço — Prisões de Autores de Furto em ${mesesLocais[mi]} de ${ANO_DADOS}</div>`;
   html += sigopButton('esforco_furto');
   html += `<div class="def-box">${DEFS.esforco_furto}</div>`;
   html += `<select class="month-select" id="esforcoFurtoMonthSel">`;
@@ -3929,8 +3930,8 @@ function comCartoes(estado) {
   const local = terr === 'BATALHAO' ? 'na área do 70º BPM' : 'em ' + (MUNICIPIOS_CANON.find(m => normMun(m) === terr) || terr);
   const tag = terr === 'BATALHAO' ? '' : ' #' + (MUNICIPIOS_CANON.find(m => normMun(m) === terr) || terr).normalize('NFD').replace(/[^A-Za-z]/g, '');
   const hash = '#PMMG #70BPM #15RPM #SegurançaPública' + tag;
-  const mesNome = MESES[MES_ATUAL_IDX], periodoTxt = periodo === 'mes' ? `${mesNome}/2026 · até ${ref.slice(0, 5)}` : `Janeiro a ${mesNome}/2026 · até ${ref.slice(0, 5)}`;
-  const periodoLeg = periodo === 'mes' ? `em ${mesNome.toLowerCase()} de 2026` : `em 2026 (de janeiro a ${mesNome.toLowerCase()})`;
+  const mesNome = MESES[MES_ATUAL_IDX], periodoTxt = periodo === 'mes' ? `${mesNome}/${ANO_DADOS} · até ${ref.slice(0, 5)}` : `Janeiro a ${mesNome}/${ANO_DADOS} · até ${ref.slice(0, 5)}`;
+  const periodoLeg = periodo === 'mes' ? `em ${mesNome.toLowerCase()} de ${ANO_DADOS}` : `em ${ANO_DADOS} (de janeiro a ${mesNome.toLowerCase()})`;
   const base = { terr: nomeT, ref, periodoTxt };
   // selo "contra 2025" nos cartões atuais: por padrão só quando melhorou no mesmo período (menos crime ou mais resultado); o seletor "Comparar com 2025" pode mostrar tudo ou desligar
   const CP = C.comparativo_2025, CRIMES_2025 = ['mv', 'cvpe', 'cvpa', 'furto'];
@@ -3942,9 +3943,9 @@ function comCartoes(estado) {
     const melhorou = favor === 'menos' ? a < b : a > b;
     if (!melhorou && modoComp !== 'todos') return null;
     const pct = b >= 10, dif = Math.abs(a - b), sinal = a < b ? '−' : (a > b ? '+' : ''), icone = melhorou ? (favor === 'menos' ? '📉' : '📈') : '📊';
-    if (a === b) return { grande: pct ? '0%' : '0', pequeno: 'igual a 2025', linha: `${icone} ${rotulo}: igual ao mesmo período de 2025 (${fmt(a)}).`, a, b, piorou: true };
-    const grande = pct ? `${sinal}${fmt(dif / b * 100)}%` : `${sinal}${fmt(dif)}`, pequeno = pct ? 'em relação a 2025' : (a < b ? 'a menos que em 2025' : 'a mais que em 2025');
-    const linha = pct ? `${icone} ${rotulo}: ${grande} em relação ao mesmo período de 2025 (${fmt(a)} contra ${fmt(b)}).` : `${icone} ${rotulo}: ${fmt(dif)} ${a < b ? 'a menos' : 'a mais'} que no mesmo período de 2025 (${fmt(a)} contra ${fmt(b)}).`;
+    if (a === b) return { grande: pct ? '0%' : '0', pequeno: 'igual a ' + ANO_ANT + '', linha: `${icone} ${rotulo}: igual ao mesmo período de ${ANO_ANT} (${fmt(a)}).`, a, b, piorou: true };
+    const grande = pct ? `${sinal}${fmt(dif / b * 100)}%` : `${sinal}${fmt(dif)}`, pequeno = pct ? 'em relação a ' + ANO_ANT + '' : (a < b ? 'a menos que em ' + ANO_ANT + '' : 'a mais que em ' + ANO_ANT + '');
+    const linha = pct ? `${icone} ${rotulo}: ${grande} em relação ao mesmo período de ${ANO_ANT} (${fmt(a)} contra ${fmt(b)}).` : `${icone} ${rotulo}: ${fmt(dif)} ${a < b ? 'a menos' : 'a mais'} que no mesmo período de ${ANO_ANT} (${fmt(a)} contra ${fmt(b)}).`;
     return { grande, pequeno, linha, a, b, piorou: !melhorou };
   };
   // 1) dias sem
@@ -3953,43 +3954,43 @@ function comCartoes(estado) {
    ['cvpe', 'HÁ', 'DIAS SEM CRIMES VIOLENTOS CONTRA A PESSOA', 'crimes violentos contra a pessoa', 'Tentativas de homicídio, sequestro, tortura e feminicídio tentado']].forEach(([k, kicker, titulo, descr, nota]) => {
     const d = ((C.dias_sem || {})[k] || {})[terr]; if (!d) return;
     const destaque = d.dias >= min, selo = seloDe(k, 'menos', descr.charAt(0).toUpperCase() + descr.slice(1));
-    const semReg = d.desde_inicio_base ? 'Nenhum registro desde jan/2025 (no mínimo)' : (d.ultimo_em_2025 ? 'Nenhum registro em 2026 · o último foi em 2025' : 'Nenhum registro em 2026');
+    const semReg = d.desde_inicio_base ? 'Nenhum registro desde jan/' + ANO_ANT + ' (no mínimo)' : (d.ultimo_em_2025 ? 'Nenhum registro em ' + ANO_DADOS + ' · o último foi em ' + ANO_ANT + '' : 'Nenhum registro em ' + ANO_DADOS + '');
     const sub = d.nenhum_no_ano ? semReg : (d.em_andamento ? 'Maior sequência do ano' : `Maior sequência do ano: ${fmt(d.maior)} dias`);
     cartoes.push({ ...base, id: 'dias-' + k, tipo: 'numero', kicker, numero: fmt(d.dias), titulo, sub, nota, destaque, valor: d.dias, selo,
       tagTxt: destaque ? `Pode publicar · ${fmt(d.dias)} dias` : `Abaixo de ${min} dias (${fmt(d.dias)})`, rodape: `Registros do SiGOp até ${ref}`,
-      legenda: `🛡️ ${fmt(d.dias)} dias sem ${descr} ${local}.${d.nenhum_no_ano ? (d.desde_inicio_base ? ' Nenhum registro desde janeiro de 2025 (no mínimo).' : (d.ultimo_em_2025 ? ' Nenhum registro em 2026; o último foi em 2025.' : ' Nenhum registro em 2026.')) : (d.em_andamento ? ' É a maior sequência do ano.' : '')}${selo ? '\n' + selo.linha : ''}\n\nSegundo os registros do SiGOp até ${ref}. O 70º BPM segue presente, todos os dias, para proteger quem vive aqui.\n\n${hash}` });
+      legenda: `🛡️ ${fmt(d.dias)} dias sem ${descr} ${local}.${d.nenhum_no_ano ? (d.desde_inicio_base ? ' Nenhum registro desde janeiro de ' + ANO_ANT + ' (no mínimo).' : (d.ultimo_em_2025 ? ' Nenhum registro em ' + ANO_DADOS + '; o último foi em ' + ANO_ANT + '.' : ' Nenhum registro em ' + ANO_DADOS + '.')) : (d.em_andamento ? ' É a maior sequência do ano.' : '')}${selo ? '\n' + selo.linha : ''}\n\nSegundo os registros do SiGOp até ${ref}. O 70º BPM segue presente, todos os dias, para proteger quem vive aqui.\n\n${hash}` });
   });
   // 1b) crimes contra o MESMO PERÍODO de 2025 (corte no mesmo dia e mês do último fato de 2026; só o que melhorou fica em destaque)
   if (CP && modoComp !== 'nao') {
     const ateTxt = comDataBr(CP.ate_2026).slice(0, 5);
-    const cmp = periodo === 'mes' ? `${mesNome}/2026 contra ${mesNome}/2025 · até ${ateTxt}` : `Janeiro a ${mesNome} de 2026 contra 2025 · até ${ateTxt}`;
+    const cmp = periodo === 'mes' ? `${mesNome}/${ANO_DADOS} contra ${mesNome}/${ANO_ANT} · até ${ateTxt}` : `Janeiro a ${mesNome} de ${ANO_DADOS} contra ${ANO_ANT} · até ${ateTxt}`;
     [['mv', 'MORTES VIOLENTAS', 'mortes violentas (MV)'], ['cvpe', 'CRIMES VIOLENTOS CONTRA A PESSOA', 'crimes violentos contra a pessoa (CVPE)'],
      ['cvpa', 'ROUBOS', 'roubos (CVPa)'], ['furto', 'FURTOS RURAIS', 'furtos rurais']].forEach(([k, tit, descr]) => {
       const a = comSerieValor(serie26(k), periodo), b = ((CP[k] || {})[terr] || {})[periodo === 'mes' ? 'mes' : 'ano'];
       if (a === null || a === undefined || b === null || b === undefined || (a === 0 && b === 0)) return;
       const dif = a - b, melhorou = dif < 0, pct = b > 0 ? Math.abs(dif) / b * 100 : null, sinal = dif < 0 ? '−' : (dif > 0 ? '+' : '');
       const grande = b >= 10 ? `${sinal}${fmt(pct)}%` : `${sinal}${fmt(Math.abs(dif))}`;
-      const titulo = melhorou ? (b >= 10 ? `REDUÇÃO DE ${tit}` : `MENOS ${tit}`) : `${tit} NO MESMO PERÍODO DE 2025`;
-      cartoes.push({ ...base, id: 'comp-' + k, tipo: 'numero', kicker: 'EM RELAÇÃO A 2025', numero: grande, titulo, sub: `${fmt(a)} em 2026 contra ${fmt(b)} em 2025 · ${cmp}`, destaque: melhorou, valor: Math.abs(dif),
+      const titulo = melhorou ? (b >= 10 ? `REDUÇÃO DE ${tit}` : `MENOS ${tit}`) : `${tit} NO MESMO PERÍODO DE ${ANO_ANT}`;
+      cartoes.push({ ...base, id: 'comp-' + k, tipo: 'numero', kicker: 'EM RELAÇÃO A ' + ANO_ANT + '', numero: grande, titulo, sub: `${fmt(a)} em ${ANO_DADOS} contra ${fmt(b)} em ${ANO_ANT} · ${cmp}`, destaque: melhorou, valor: Math.abs(dif),
         tagTxt: melhorou ? `Pode publicar · ${grande}` : 'Não melhorou — evite divulgar', rodape: `Registros do SiGOp até ${ref}`,
         legenda: melhorou
-          ? `📉 ${descr.charAt(0).toUpperCase() + descr.slice(1)} ${local}: ${fmt(a)} casos ${periodoLeg} contra ${fmt(b)} no mesmo período de 2025${b >= 10 ? ` — redução de ${fmt(pct)}%` : ''}.\n\nSegundo os registros do SiGOp até ${ref}. Prevenir e proteger é o nosso compromisso.\n\n${hash}`
-          : `📊 ${descr.charAt(0).toUpperCase() + descr.slice(1)} ${local}: ${fmt(a)} casos ${periodoLeg} e ${fmt(b)} no mesmo período de 2025.\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}` });
+          ? `📉 ${descr.charAt(0).toUpperCase() + descr.slice(1)} ${local}: ${fmt(a)} casos ${periodoLeg} contra ${fmt(b)} no mesmo período de ${ANO_ANT}${b >= 10 ? ` — redução de ${fmt(pct)}%` : ''}.\n\nSegundo os registros do SiGOp até ${ref}. Prevenir e proteger é o nosso compromisso.\n\n${hash}`
+          : `📊 ${descr.charAt(0).toUpperCase() + descr.slice(1)} ${local}: ${fmt(a)} casos ${periodoLeg} e ${fmt(b)} no mesmo período de ${ANO_ANT}.\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}` });
     });
   }
   // 2) balanço do período
   const num = (bloco) => comSerieValor(comSerieDe(terr, bloco), periodo);
   const pres = num('presos'), armas = num('armas'), ops = num('ops'), motos = num('motos'), rol = num('rolezinho');
   const bal = (id, kicker, titulo, valor, sub, texto, selo) => { if (valor === null || valor === undefined) return; cartoes.push({ ...base, id, tipo: 'numero', kicker, numero: fmt(valor), titulo, sub: sub || periodoTxt, destaque: valor > 0, valor, selo: selo || null, tagTxt: periodoTxt, rodape: `Registros do SiGOp até ${ref}`, legenda: `${texto}${selo ? '\n' + selo.linha : ''}\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}` }); };
-  bal('presos', periodo === 'mes' ? 'NO MÊS' : 'EM 2026', 'PESSOAS PRESAS', pres, null, `🚔 ${fmt(pres || 0)} pessoas presas ${local} ${periodoLeg}. Trabalho diário do 70º BPM para tirar o crime das ruas.`);
-  bal('armas', periodo === 'mes' ? 'NO MÊS' : 'EM 2026', 'ARMAS DE FOGO APREENDIDAS', armas, null, `🔫 ${fmt(armas || 0)} armas de fogo apreendidas ${local} ${periodoLeg}. Cada arma a menos nas ruas é uma ameaça a menos.`);
-  bal('ops', periodo === 'mes' ? 'NO MÊS' : 'EM 2026', 'OPERAÇÕES DE POLICIAMENTO', ops, 'Policiamento ostensivo geral (POG) · ' + periodoTxt, `🚓 ${fmt(ops || 0)} operações de policiamento ostensivo ${local} ${periodoLeg}. Presença da Polícia Militar onde o cidadão está.`);
-  bal('motos', periodo === 'mes' ? 'NO MÊS' : 'EM 2026', 'MOTOS FISCALIZADAS', motos, 'Operação Cavalo de Aço · ' + periodoTxt, `🏍️ ${fmt(motos || 0)} motocicletas fiscalizadas ${local} ${periodoLeg} pela Operação Cavalo de Aço, por mais segurança no trânsito.`);
-  bal('rolezinho', periodo === 'mes' ? 'NO MÊS' : 'EM 2026', 'MOTOS APREENDIDAS E REMOVIDAS', rol, 'Operação Rolezinho · ' + periodoTxt, `🏍️ ${fmt(rol || 0)} motocicletas apreendidas ou removidas ${local} ${periodoLeg} pela Operação Rolezinho, contra o barulho, as manobras perigosas e a irregularidade.`);
+  bal('presos', periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', 'PESSOAS PRESAS', pres, null, `🚔 ${fmt(pres || 0)} pessoas presas ${local} ${periodoLeg}. Trabalho diário do 70º BPM para tirar o crime das ruas.`);
+  bal('armas', periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', 'ARMAS DE FOGO APREENDIDAS', armas, null, `🔫 ${fmt(armas || 0)} armas de fogo apreendidas ${local} ${periodoLeg}. Cada arma a menos nas ruas é uma ameaça a menos.`);
+  bal('ops', periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', 'OPERAÇÕES DE POLICIAMENTO', ops, 'Policiamento ostensivo geral (POG) · ' + periodoTxt, `🚓 ${fmt(ops || 0)} operações de policiamento ostensivo ${local} ${periodoLeg}. Presença da Polícia Militar onde o cidadão está.`);
+  bal('motos', periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', 'MOTOS FISCALIZADAS', motos, 'Operação Cavalo de Aço · ' + periodoTxt, `🏍️ ${fmt(motos || 0)} motocicletas fiscalizadas ${local} ${periodoLeg} pela Operação Cavalo de Aço, por mais segurança no trânsito.`);
+  bal('rolezinho', periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', 'MOTOS APREENDIDAS E REMOVIDAS', rol, 'Operação Rolezinho · ' + periodoTxt, `🏍️ ${fmt(rol || 0)} motocicletas apreendidas ou removidas ${local} ${periodoLeg} pela Operação Rolezinho, contra o barulho, as manobras perigosas e a irregularidade.`);
   // mais números: resultados, abordagem e proximidade (séries por cidade e mês geradas pela rotina)
   const nv = (b) => num(b), tipos = ((C.veic_recuperados_tipos || {})[terr]) || null;
   const tipoTxt = tipos && periodo === 'ano' ? [['motos', 'motos'], ['automoveis', 'automóveis'], ['caminhoes', 'caminhões']].filter(([k]) => tipos[k]).map(([k, n]) => `${tipos[k]} ${n}`).join(' · ') : '';
-  const kick = periodo === 'mes' ? 'NO MÊS' : 'EM 2026';
+  const kick = periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '';
   bal('veic_recuperados', kick, 'VEÍCULOS RECUPERADOS', nv('veic_recuperados'), (tipoTxt ? tipoTxt + ' · ' : '') + periodoTxt, `🚗 ${fmt(nv('veic_recuperados') || 0)} veículos recuperados ${local} ${periodoLeg}. Patrimônio devolvido ao cidadão.`, seloDe('veic_recuperados', 'mais', 'Veículos recuperados'));
   bal('veic_retirados', kick, 'VEÍCULOS APREENDIDOS E REMOVIDOS', nv('veic_retirados'), 'Irregularidades e infrações · ' + periodoTxt, `🚨 ${fmt(nv('veic_retirados') || 0)} veículos apreendidos ou removidos ${local} ${periodoLeg}, por irregularidades e infrações de trânsito.`);
   bal('drogas', kick, 'PORÇÕES DE DROGA APREENDIDAS', nv('drogas'), 'Buchas, pedras, papelotes e pinos · ' + periodoTxt, `🚫 ${fmt(nv('drogas') || 0)} porções de droga apreendidas ${local} ${periodoLeg}. Menos droga nas ruas, mais segurança para as famílias.`, seloDe('drogas', 'mais', 'Porções de droga apreendidas'));
@@ -4009,7 +4010,7 @@ function comCartoes(estado) {
   }
   bal('egressos', kick, 'EGRESSOS DO SISTEMA PRISIONAL ACOMPANHADOS', nv('egressos'), 'Fiscalização preventiva · ' + periodoTxt, `🔁 ${fmt(nv('egressos') || 0)} acompanhamentos de egressos do sistema prisional ${local} ${periodoLeg}.`);
   if (pres !== null && armas !== null && ops !== null && motos !== null) {
-    cartoes.push({ ...base, id: 'resumo', tipo: 'grade', kicker: periodo === 'mes' ? 'NO MÊS' : 'EM 2026', titulo: 'POLICIAMENTO EM NÚMEROS', sub: periodoTxt, destaque: true, valor: ops, tagTxt: periodoTxt, rodape: `Registros do SiGOp até ${ref}`,
+    cartoes.push({ ...base, id: 'resumo', tipo: 'grade', kicker: periodo === 'mes' ? 'NO MÊS' : 'EM ' + ANO_DADOS + '', titulo: 'POLICIAMENTO EM NÚMEROS', sub: periodoTxt, destaque: true, valor: ops, tagTxt: periodoTxt, rodape: `Registros do SiGOp até ${ref}`,
       itens: [[fmt(ops), 'operações de policiamento'], [fmt(motos), 'motos fiscalizadas'], [fmt(pres), 'pessoas presas'], [fmt(armas), 'armas de fogo apreendidas']],
       legenda: `🛡️ O 70º BPM ${local} ${periodoLeg}:\n🚓 ${fmt(ops)} operações de policiamento\n🏍️ ${fmt(motos)} motos fiscalizadas\n🚔 ${fmt(pres)} pessoas presas\n🔫 ${fmt(armas)} armas de fogo apreendidas\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}` });
   }
@@ -4017,23 +4018,23 @@ function comCartoes(estado) {
   // com a referência de 2025 (droga e sequência sem MV): vira "recorde dos últimos 2 anos" só se superou 2025; se não, é só o melhor de 2026 e não deve ser chamado de recorde
   if (terr === 'BATALHAO') (C.recordes || []).forEach(r => {
     const r25 = modoComp === 'nao' ? null : r.ref25, bateu = !r25 || r.valor > r25.valor, dois = !!r25 && bateu;
-    cartoes.push({ ...base, id: 'recorde-' + r.id, tipo: 'numero', kicker: dois ? 'RECORDE DOS ÚLTIMOS 2 ANOS' : (bateu ? 'RECORDE DE 2026' : 'MELHOR DE 2026'), numero: fmt(r.valor), titulo: r.titulo.toUpperCase(),
-      sub: `${r.unidade} · ${r.detalhe}` + (r25 ? ` · melhor de 2025: ${fmt(r25.valor)} (${r25.detalhe})` : ''), destaque: bateu, valor: r.valor,
-      tagTxt: dois ? 'Recorde de 2025 e 2026' : (bateu ? 'Recorde do ano' : 'Abaixo de 2025 — não chame de recorde'), rodape: `Registros do SiGOp até ${ref}`,
-      legenda: dois ? `🏆 Recorde dos últimos dois anos no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}), acima do melhor de 2025 (${fmt(r25.valor)}, ${r25.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`
-        : (bateu ? `🏆 Recorde de 2026 no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`
-          : `📊 Melhor resultado de 2026 no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}); o melhor de 2025 foi ${fmt(r25.valor)} (${r25.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`) });
+    cartoes.push({ ...base, id: 'recorde-' + r.id, tipo: 'numero', kicker: dois ? 'RECORDE DOS ÚLTIMOS 2 ANOS' : (bateu ? 'RECORDE DE ' + ANO_DADOS + '' : 'MELHOR DE ' + ANO_DADOS + ''), numero: fmt(r.valor), titulo: r.titulo.toUpperCase(),
+      sub: `${r.unidade} · ${r.detalhe}` + (r25 ? ` · melhor de ${ANO_ANT}: ${fmt(r25.valor)} (${r25.detalhe})` : ''), destaque: bateu, valor: r.valor,
+      tagTxt: dois ? 'Recorde de ' + ANO_ANT + ' e ' + ANO_DADOS + '' : (bateu ? 'Recorde do ano' : 'Abaixo de ' + ANO_ANT + ' — não chame de recorde'), rodape: `Registros do SiGOp até ${ref}`,
+      legenda: dois ? `🏆 Recorde dos últimos dois anos no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}), acima do melhor de ${ANO_ANT} (${fmt(r25.valor)}, ${r25.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`
+        : (bateu ? `🏆 Recorde de ${ANO_DADOS} no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`
+          : `📊 Melhor resultado de ${ANO_DADOS} no 70º BPM: ${r.titulo.toLowerCase()} — ${fmt(r.valor)} ${r.unidade} (${r.detalhe}); o melhor de ${ANO_ANT} foi ${fmt(r25.valor)} (${r25.detalhe}).\n\nSegundo os registros do SiGOp até ${ref}.\n\n${hash}`) });
   });
   // 3b) balanço 2026 × 2025: um cartão só com o que melhorou (precisa de pelo menos 2 itens para valer a pena)
   {
     const itens = [['cvpa', 'menos', 'Roubos', 'Roubos'], ['cvpe', 'menos', 'Crimes violentos contra a pessoa', 'Crimes violentos (CVPE)'], ['mv', 'menos', 'Mortes violentas', 'Mortes violentas'], ['furto', 'menos', 'Furtos rurais', 'Furtos rurais'],
       ['drogas', 'mais', 'Porções de droga apreendidas', 'Porções de droga apreendidas'], ['foragidos', 'mais', 'Foragidos capturados', 'Foragidos capturados'], ['veic_recuperados', 'mais', 'Veículos recuperados', 'Veículos recuperados']]
       .map(([k, favor, rotulo, curto]) => { const s = seloDe(k, favor, rotulo); return s ? { rot: curto, delta: s.grande, a: s.a, b: s.b, linha: s.linha, piorou: !!s.piorou } : null; }).filter(Boolean);
-    if (itens.length >= 2) cartoes.push({ ...base, id: 'balanco-2025', tipo: 'balanco', kicker: periodo === 'mes' ? `${mesNome.toUpperCase()} · 2026 × 2025` : `JANEIRO A ${mesNome.toUpperCase()} · 2026 × 2025`, titulo: 'BALANÇO 2026 × 2025', sub: periodoTxt, destaque: !itens.some(i => i.piorou), valor: itens.length, tagTxt: itens.some(i => i.piorou) ? `${itens.filter(i => !i.piorou).length} melhoras e ${itens.filter(i => i.piorou).length} sem melhora — confira antes de publicar` : `Pode publicar · ${itens.length} melhoras`,
-      rodape: `Registros do SiGOp até ${ref} · mesmo período de 2025`, itens,
-      legenda: `📊 Balanço ${local} ${periodoLeg}, em relação ao mesmo período de 2025:\n${itens.map(i => i.linha).join('\n')}\n\nSegundo os registros do SiGOp até ${ref}. Prevenir e proteger é o nosso compromisso.\n\n${hash}` });
+    if (itens.length >= 2) cartoes.push({ ...base, id: 'balanco-2025', tipo: 'balanco', kicker: periodo === 'mes' ? `${mesNome.toUpperCase()} · ${ANO_DADOS} × ${ANO_ANT}` : `JANEIRO A ${mesNome.toUpperCase()} · ${ANO_DADOS} × ${ANO_ANT}`, titulo: 'BALANÇO ' + ANO_DADOS + ' × ' + ANO_ANT + '', sub: periodoTxt, destaque: !itens.some(i => i.piorou), valor: itens.length, tagTxt: itens.some(i => i.piorou) ? `${itens.filter(i => !i.piorou).length} melhoras e ${itens.filter(i => i.piorou).length} sem melhora — confira antes de publicar` : `Pode publicar · ${itens.length} melhoras`,
+      rodape: `Registros do SiGOp até ${ref} · mesmo período de ${ANO_ANT}`, itens,
+      legenda: `📊 Balanço ${local} ${periodoLeg}, em relação ao mesmo período de ${ANO_ANT}:\n${itens.map(i => i.linha).join('\n')}\n\nSegundo os registros do SiGOp até ${ref}. Prevenir e proteger é o nosso compromisso.\n\n${hash}` });
   }
-  const GRUPO_DE = (id) => (id === 'balanco-2025' ? 'Comparativo com 2025' : id.startsWith('dias-') ? 'Dias sem ocorrência' : (id.startsWith('comp-') ? 'Comparativo com 2025' : (id.startsWith('recorde-') ? 'Recordes de 2026'
+  const GRUPO_DE = (id) => (id === 'balanco-2025' ? 'Comparativo com ' + ANO_ANT + '' : id.startsWith('dias-') ? 'Dias sem ocorrência' : (id.startsWith('comp-') ? 'Comparativo com ' + ANO_ANT + '' : (id.startsWith('recorde-') ? 'Recordes de ' + ANO_DADOS + ''
     : (['presos', 'armas', 'rolezinho', 'veic_recuperados', 'veic_retirados', 'drogas', 'foragidos'].includes(id) ? 'Resultados e apreensões'
     : (['visitas_tranq', 'visitas_prev', 'reunioes', 'polcid', 'egressos'].includes(id) ? 'Proximidade e prevenção' : 'Policiamento e abordagem')))));
   cartoes.forEach(c => { c.grupo = GRUPO_DE(c.id); });
@@ -4109,7 +4110,7 @@ function comDesenhar(canvas, c, f, escala) {
       ctx.fillStyle = it.piorou ? '#E0565B' : cor.douradoClaro; comTexto(ctx, it.delta, m + maxW - 26, y + rh / 2 + fd * 0.34, 0, 'right');
       const fl = Math.min(34, rh * 0.30); let fl2 = fl; ctx.font = `700 ${fl2}px ${COM_FONTE_TEXTO}`; while (ctx.measureText(it.rot.toUpperCase()).width > maxW - wd - 90 && fl2 > 16) { fl2 -= 2; ctx.font = `700 ${fl2}px ${COM_FONTE_TEXTO}`; }
       ctx.fillStyle = cor.creme; comTexto(ctx, it.rot.toUpperCase(), m + 30, y + rh / 2 - 4, 1);
-      ctx.fillStyle = cor.cinza; ctx.font = `400 ${Math.min(27, rh * 0.23)}px ${COM_FONTE_TEXTO}`; comTexto(ctx, `${fmtBr(it.a, 0)} em 2026 × ${fmtBr(it.b, 0)} em 2025`, m + 30, y + rh / 2 + Math.min(27, rh * 0.23) + 8, 0);
+      ctx.fillStyle = cor.cinza; ctx.font = `400 ${Math.min(27, rh * 0.23)}px ${COM_FONTE_TEXTO}`; comTexto(ctx, `${fmtBr(it.a, 0)} em ${ANO_DADOS} × ${fmtBr(it.b, 0)} em ${ANO_ANT}`, m + 30, y + rh / 2 + Math.min(27, rh * 0.23) + 8, 0);
     });
   } else {
     // kicker + número gigante + título + subtítulo, centralizados no corpo
@@ -4153,7 +4154,7 @@ async function comMontarCartoes() {
   COM_CARTOES = comCartoes(COM_ESTADO);
   const lista = COM_CARTOES.map((c, i) => ({ c, i })).filter(x => !COM_ESTADO.soDestaque || x.c.destaque);
   const box = document.getElementById('comGrade'); if (!box) return;
-  const ORDEM = ['Dias sem ocorrência', 'Comparativo com 2025', 'Resultados e apreensões', 'Policiamento e abordagem', 'Proximidade e prevenção', 'Recordes de 2026'];
+  const ORDEM = ['Dias sem ocorrência', 'Comparativo com ' + ANO_ANT + '', 'Resultados e apreensões', 'Policiamento e abordagem', 'Proximidade e prevenção', 'Recordes de ' + ANO_DADOS + ''];
   const cartaoHtml = ({ c, i }) => `<div class="com-card${c.destaque ? '' : ' dim'}" data-card="${i}"><canvas aria-label="${msgEsc(c.kicker + ' ' + c.numero + ' ' + c.titulo)}"></canvas>
       <div class="com-tag ${c.destaque ? 'ok' : ''}">${msgEsc(c.tagTxt)}</div>
       <div class="com-acoes"><button type="button" data-baixar="${i}" data-f="feed">Feed 4:5</button><button type="button" data-baixar="${i}" data-f="quadrado">Quadrado</button><button type="button" data-baixar="${i}" data-f="stories">Stories</button><button type="button" data-leg="${i}">Copiar legenda</button></div></div>`;
@@ -4169,9 +4170,9 @@ function renderComunicacaoPage() {
   let html = `<div class="page-title">Comunicação organizacional</div>`;
   html += `<div class="vd-recorte">Números do policiamento prontos para divulgar, em arte com as cores e a logo da PMMG. Escolha o Batalhão ou a cidade, baixe a imagem no formato da rede social e copie a legenda. Quem for publicar faz o recorte e posta direto. Só aparecem números agregados (nenhum REDS, endereço ou nome). Dados do SiGOp até ${comDataBr(C.referencia)}.</div>`;
   html += `<div class="com-controles"><label>Território <select id="comTerr">${terrs.map(t => `<option value="${t}" ${t === COM_ESTADO.terr ? 'selected' : ''}>${comNomeTerr(t)}</option>`).join('')}</select></label>`;
-  html += `<div class="pills-vd" id="comPeriodo" role="group" aria-label="Período"><button type="button" data-p="mes">Mês atual</button><button type="button" data-p="ano">Ano (2026)</button></div>`;
+  html += `<div class="pills-vd" id="comPeriodo" role="group" aria-label="Período"><button type="button" data-p="mes">Mês atual</button><button type="button" data-p="ano">Ano (${ANO_DADOS})</button></div>`;
   html += `<label>Mínimo de dias para "dias sem" <input id="comMin" type="number" min="1" max="365" value="${COM_ESTADO.min}"></label>`;
-  html += `<label>Comparar com 2025 <select id="comComp">${[['melhorou', 'Só o que melhorou'], ['todos', 'Tudo, inclusive o que piorou'], ['nao', 'Não comparar']].map(([v, t]) => `<option value="${v}" ${v === (COM_ESTADO.comp || 'melhorou') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  html += `<label>Comparar com ${ANO_ANT} <select id="comComp">${[['melhorou', 'Só o que melhorou'], ['todos', 'Tudo, inclusive o que piorou'], ['nao', 'Não comparar']].map(([v, t]) => `<option value="${v}" ${v === (COM_ESTADO.comp || 'melhorou') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   html += `<label class="com-chk"><input id="comSo" type="checkbox" ${COM_ESTADO.soDestaque ? 'checked' : ''}> Só os que passam do mínimo</label></div>`;
   html += `<div class="com-grade" id="comGrade"><div class="def-box">Montando os cartões…</div></div>`;
   html += `<div class="vd-recorte">Cuidado ao publicar: os números vêm dos registros do SiGOp até a data indicada e podem mudar com lançamentos posteriores. "Dias sem" conta os dias desde o último registro; sem registro no ano, conta desde 1º de janeiro. Motos apreendidas e removidas = produtividade lançada nos RATs da Operação Rolezinho.</div>`;
@@ -4564,10 +4565,10 @@ function gdoSlidesGraficos(pptx, brasao, titulo, d, mi, meses) {
     catAxisLabelFontSize: 11, valAxisLabelFontSize: 11, lineDataSymbolSize: 7, chartColors: [GDO_ESCURO, GDO_OURO], showTitle: true, titleFontSize: 14, titleColor: GDO_ESCURO, lineSize: 3 };
   s.addChart(pptx.charts.LINE, [
     { name: 'Realizado', labels, values: d.total_mes.slice(0, mi + 1) },
-    { name: 'Meta', labels, values: d.total_meta_mes.slice(0, mi + 1) }], Object.assign({ x: 0.3, title: 'Mês a mês — 2026' }, base));
+    { name: 'Meta', labels, values: d.total_meta_mes.slice(0, mi + 1) }], Object.assign({ x: 0.3, title: 'Mês a mês — ' + ANO_DADOS + '' }, base));
   s.addChart(pptx.charts.LINE, [
     { name: 'Realizado acumulado', labels, values: d.total_acum.slice(0, mi + 1) },
-    { name: 'Meta acumulada', labels, values: d.total_meta_acum.slice(0, mi + 1) }], Object.assign({ x: 6.75, title: 'Acumulado — 2026' }, base));
+    { name: 'Meta acumulada', labels, values: d.total_meta_acum.slice(0, mi + 1) }], Object.assign({ x: 6.75, title: 'Acumulado — ' + ANO_DADOS + '' }, base));
 }
 
 // Análise por Cia (mesma lógica da tela): problemas por severidade + destaque crítico
