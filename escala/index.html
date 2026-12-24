@@ -104,6 +104,11 @@ main{max-width:1280px;margin:0 auto;padding:12px}
 .c .w{font-size:12px;font-weight:700;color:var(--bad);margin-left:6px}
 .c em{font-style:normal;font-size:11.5px;font-weight:700;background:var(--sky);color:var(--navy);border-radius:6px;padding:0 5px;margin-left:4px}
 .c em.cmt{background:var(--navy);color:#fff}
+.c em.mot{background:var(--ok);color:#fff}
+.rol{min-height:36px;padding:0 10px;font-size:13px}.rol.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.eqbox{border:1px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--card);margin-bottom:8px}.eqbox.alvo{border:2px dashed var(--or)}
+.eqbox h4{font-size:15px;margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;align-items:center}.eqbox .al{color:var(--bad);font-size:12.5px;font-weight:600}
+.tipo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}.tipo>span{flex:1 1 180px}.tipo b.n{min-width:28px;text-align:center;font-size:17px}
 .c em.aus{background:var(--bad);color:#fff}
 .empty{color:var(--mute);font-size:13px;padding:2px}
 
@@ -433,7 +438,7 @@ const equipeReal = (p) => { const l = (p.eq || []).filter((e) => !AFAST_TXT.test
 const grupoDe = (p) => p.grupo || (p.g === 'PCS' ? 'Administração' : p.g === 'ASP' ? 'Aspirantes' : grupoTxt(equipeReal(p).txt));
 function grupoFn(c) {
   const f = FN[c]; if (f && f.grupo) return f.grupo;
-  if (/^RP/.test(c)) return 'RP'; if (/^MPN?$/.test(c)) return 'MP'; if (/^SOU/.test(c)) return 'SOU'; if (/^MCPU/.test(c)) return 'Motoristas CPU';
+  if (/^RP/.test(c)) return 'RP'; if (/^TM/.test(c)) return 'Tático móvel'; if (/^MPN?$/.test(c)) return 'MP'; if (/^SOU/.test(c)) return 'SOU'; if (/^MCPU/.test(c)) return 'Motoristas CPU';
   if (c === 'PA') return 'Policiamento a pé'; if (/POP$/.test(c)) return 'POP'; if (/^ADM|^OSV/.test(c)) return 'Administração'; return '';
 }
 // 0 = da própria equipe da viatura, 1 = mesmo grupo, 2 = folguista (coringa), 3 = outro grupo
@@ -469,6 +474,8 @@ function lanesFor(d) {
 const naRaia = (l, d) => P.filter((p) => laneOf(code(p, d)) === l);
 
 // ---------- equipes das viaturas ----------
+const eqTxt = (txt) => { const m = String(txt || '').match(/^(\S+) Eq (\w+)/i); if (!m) return null; const c = Object.keys(FN).find((k) => k.toUpperCase() === m[1].toUpperCase()) || (/^(RP\d|TM\d?|MPN|MP)$/i.test(m[1]) ? m[1].toUpperCase() : null); return c ? { f: c, e: m[2].toUpperCase() } : null; };
+const ehMot = (p, d, l) => { const e = equipe(p, d); return !!(e.mot && e.f === l); };
 const team = (p, d) => { const e = equipe(p, d); return e.f ? [e.f, e.e] : null; };
 const VEIC = () => M.config.funcoes.filter((f) => f.veic && !f.oculta).map((f) => f.c);
 function crew(l, d) {
@@ -636,6 +643,7 @@ function card(p, lk) {
   const na = AL.filter((a) => a.p === p && (!a.d || a.d >= prmA)).length;
   let tag = '';
   if (lk && FN[lk] && FN[lk].cmt && (ehGrad(p) || ehCmt(p, day, lk)) && cmtDa(lk, day) === p) tag += '<em class="cmt">cmt</em>';
+  if (lk && ehMot(p, day, lk)) tag += '<em class="mot">mot</em>';
   if (lk && CR[lk] && CR[lk].cov.includes(p)) tag += '<em>cobrindo</em>';
   if (isAus(c)) tag += '<em class="aus">' + esc(c) + '</em>';
   else if (lk === 'OUT' || c === 'F/P' || c === 'ADMQ' || c === 'X') tag += '<em>' + esc(c === 'ADMQ' ? '½' : c === 'X' ? 'Asp' : c) + '</em>';
@@ -1079,8 +1087,8 @@ function abrirMilitar(pid) {
   html += '<div class="mrow">' + Array.from({ length: ND }, (_, i) => '<label>' + (i + 1) + ' ' + dsem(i + 1) + '<select data-d="' + (i + 1) + '" class="' + (mudou(p, i + 1) ? 'chg' : '') + '">' + ops(i + 1) + '</select></label>').join('') + '</div>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Vários dias de uma vez</h3><div class="two"><label>Do dia<input id="mvA" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Até o dia<input id="mvB" type="number" min="1" max="' + ND + '" value="' + ND + '"></label></div><label>Código<select id="mvC">' + [...todosCodigos(), ...(p.g === 'ASP' ? ['X'] : [])].map((c) => '<option value="' + esc(c) + '">' + esc(c) + ' – ' + esc(descCode(c)) + '</option>').join('') + '</select></label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="mvF" type="checkbox" style="width:22px;height:22px"> Só nos dias de serviço (mantém as folgas)</label><button class="btn" id="mvOk">Aplicar nos dias</button><p class="hint">Ex.: férias do dia 20 ao 31 (FE), ou licença só nos dias em que ele estava escalado.</p>';
   html += '<h3 style="margin:14px 0 4px;font-size:16px">Grupo (base)</h3><label>Onde ele fica normalmente<select id="meG">' + GRUPOS.map((g) => '<option' + (g === grupoDe(p) ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label><p class="hint">Ao faltar gente numa função, a sugestão procura primeiro no grupo dela, depois nos folguistas (coringa) e só então nos outros.</p>';
-  html += '<h3 style="margin:14px 0 4px;font-size:16px">Equipe / função</h3><div>' + (p.eq || []).map((e, i) => '<div class="drow"><span>' + (i === 0 ? 'Desde o início' : 'A partir do dia ' + e.desde) + ': <b>' + esc(e.txt) + '</b>' + (e.cmt ? ' · comandante' : '') + '</span>' + (i ? '<button class="btn" data-del="' + i + '">Remover</button>' : '') + '</div>').join('') + '</div>';
-  html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meS" type="checkbox" checked style="width:22px;height:22px"> Passar a seguir os dias de serviço da equipe</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
+  html += '<h3 style="margin:14px 0 4px;font-size:16px">Equipe / função</h3><div>' + (p.eq || []).map((e, i) => '<div class="drow"><span>' + (i === 0 ? 'Desde o início' : 'A partir do dia ' + e.desde) + ': <b>' + esc(e.txt) + '</b>' + (e.cmt ? ' · comandante' : '') + (e.mot ? ' · motorista' : '') + '</span>' + (i ? '<button class="btn" data-del="' + i + '">Remover</button>' : '') + '</div>').join('') + '</div>';
+  html += '<div class="two"><label>A partir do dia<input id="meD" type="number" min="1" max="' + ND + '" value="' + day + '"></label><label>Equipe<input id="meT" list="meL" placeholder="Ex.: RP1 Eq 1"></label></div><datalist id="meL">' + teams.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meC" type="checkbox" style="width:22px;height:22px"> Comandante da guarnição</label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meMo" type="checkbox" style="width:22px;height:22px"> Motorista da guarnição</label><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="meS" type="checkbox" checked style="width:22px;height:22px"> Passar a seguir os dias de serviço da equipe</label><button class="btn" id="meOk">Mudar equipe</button><p class="hint">Para viaturas, escreva no formato "RP1 Eq 1", "MP Eq A", "MPN Eq B" – é o que o quadro usa para saber quem está desfalcando ou cobrindo.</p>';
   { const meus = AJ.filter((a) => a.militar_id === pid), t = meus.reduce((x, a) => x + a.minutos, 0);
     html += '<h3 style="margin:14px 0 4px;font-size:16px">Realizado (o que mudou na hora)</h3><p class="hint">Prorrogação de turno, falta ou troca feita no dia. Entra no banco de horas, fica no histórico com quem lançou e a justificativa.</p>' +
       (meus.length ? meus.map((a) => '<div class="drow"><span>Dia ' + a.dia + ' · <b>' + esc(MOTIVO[a.motivo] || a.motivo) + ' ' + fmtBH(a.minutos) + '</b><br><small class="muted">' + esc(a.obs) + ' – ' + esc(a.feito_por_nome || '') + '</small></span></div>').join('') + '<p class="hint">Total do realizado: <b>' + fmtBH(t) + '</b>. Para tirar um lançamento, use "Desfazer esta" em Últimas alterações.</p>' : '') +
@@ -1130,14 +1138,14 @@ $('dmB').onclick = async (e) => {
   if (del) { const cfg = structuredClone(M.config); const mp = cfg.militares.find((x) => x.id === pid); mp.eq.splice(+del.dataset.del, 1); gravar({ cfg, desc: nome(p) + ': equipe removida' }); abrirMilitar(pid); return; }
   if (e.target.id === 'meOk') {
     const d = Math.max(1, Math.min(ND, +$('meD').value || 1)), txt = $('meT').value.trim(); if (!txt) return;
-    const m = txt.match(/^(RP\d|TM\d|MPN|MP) Eq (\w+)/i);
-    const x = { desde: d, txt }; if (m) { x.f = m[1].toUpperCase(); x.e = m[2].toUpperCase(); } if ($('meC').checked) x.cmt = true;
+    const m = eqTxt(txt);
+    const x = { desde: d, txt }; if (m) { x.f = m.f; x.e = m.e; } if ($('meC').checked) x.cmt = true; if ($('meMo').checked) x.mot = true;
     const cfg = structuredClone(M.config); const mp = cfg.militares.find((y) => y.id === pid);
     mp.eq = (mp.eq || []).filter((y) => y.desde !== d);
     mp.eq.push(x); mp.eq.sort((a, b) => a.desde - b.desde);
     const antiga = equipe(p, d).f;
     const cel = x.f && $('meS').checked ? seguirEquipe(p, x.f, x.e, d, antiga) : [];
-    gravar({ cel, cfg, desc: nome(p) + ': equipe "' + txt + '" a partir do dia ' + d + (x.cmt ? ' (comandante)' : '') + (cel.length ? ' – ' + cel.length + ' dia(s) ajustado(s) para seguir a equipe' : ''), aviso: cel.length ? (antes) => ({ ...resumoMudanca(p, d, antiga || '', x.f, null, null, antes), titulo: nome(p) + ' agora segue a ' + txt + ' (' + cel.filter((c) => c.c === x.f).map((c) => c.d).join(', ') + ')', pid }) : null });
+    gravar({ cel, cfg, desc: nome(p) + ': equipe "' + txt + '" a partir do dia ' + d + (x.cmt ? ' (comandante)' : '') + (x.mot ? ' (motorista)' : '') + (cel.length ? ' – ' + cel.length + ' dia(s) ajustado(s) para seguir a equipe' : ''), aviso: cel.length ? (antes) => ({ ...resumoMudanca(p, d, antiga || '', x.f, null, null, antes), titulo: nome(p) + ' agora segue a ' + txt + ' (' + cel.filter((c) => c.c === x.f).map((c) => c.d).join(', ') + ')', pid }) : null });
     abrirMilitar(pid);
   }
 };
@@ -1364,7 +1372,7 @@ const txtDif = (lst, tit) => tit + '\n' + (lst.length ? lst.map((x) => 'Dia ' + 
 function textoDia(d) {
   const L = ['*' + M.titulo + '*', '*Escala de ' + dsem(d) + ', ' + String(d).padStart(2, '0') + '/' + String(M.mes).padStart(2, '0') + '*', ''];
   lanesFor(d).forEach((l) => { const g = naRaia(l.c, d); if (!g.length && !l.need) return; const t = tt(l.c, d); const ord = g.slice().sort((a, b) => rankOf(a) - rankOf(b) || ehCmt(b, d, l.c) - ehCmt(a, d, l.c));
-    L.push('*' + l.n + '*' + (t ? ' (' + t[0] + '–' + t[1] + ')' : '') + ': ' + (ord.length ? ord.map((p, i) => nome(p) + (i === 0 && (ehGrad(p) || ehCmt(p, d, l.c)) && FN[l.c] && (FN[l.c].cmt || FN[l.c].asp) ? ' (cmt)' : '') + (l.c === 'OUT' ? ' [' + code(p, d) + ']' : '')).join(', ') : '— ninguém —') + (l.need && g.length < l.need ? ' ⚠ falta ' + (l.need - g.length) : '')); });
+    L.push('*' + l.n + '*' + (t ? ' (' + t[0] + '–' + t[1] + ')' : '') + ': ' + (ord.length ? ord.map((p, i) => nome(p) + (i === 0 && (ehGrad(p) || ehCmt(p, d, l.c)) && FN[l.c] && (FN[l.c].cmt || FN[l.c].asp) ? ' (cmt)' : '') + (i > 0 && ehMot(p, d, l.c) ? ' (mot)' : '') + (l.c === 'OUT' ? ' [' + code(p, d) + ']' : '')).join(', ') : '— ninguém —') + (l.need && g.length < l.need ? ' ⚠ falta ' + (l.need - g.length) : '')); });
   (M.config.notas || []).filter((n) => n.d === d).forEach((n) => L.push('', '_' + n.t + '_'));
   return L.join('\n');
 }
@@ -1473,7 +1481,10 @@ function gerarMesSeguinte(opts) {
   });
   // Monta as equipes a partir dos grupos: cada equipe com um sargento comandante; soldados trocam de equipe e de comandante.
   const novaEquipe = {};
-  if (remontar) {
+  if (opts.equipes) { // equipes montadas à mão no assistente (passo 3): quem, comandante e motorista
+    slots.forEach((k) => { const [f, e] = k.split('|'); (opts.equipes[k] || []).forEach((x) => { novaEquipe[x.id] = { desde: 1, txt: f + ' Eq ' + e, f, e, ...(x.cmt ? { cmt: true } : {}), ...(x.mot ? { mot: true } : {}) }; });
+      resumo.equipes.push({ k, txt: f + ' Eq ' + e + ': ' + ((opts.equipes[k] || []).map((x) => { const p = P.find((q) => q.id === x.id); return p ? nome(p) + (x.cmt ? ' (cmt)' : '') + (x.mot ? ' (mot)' : '') : ''; }).filter(Boolean).join(', ') || '— ninguém —'), alerta: '' }); });
+  } else if (remontar) {
     const ehSgt = (p) => GRAD.test(p.pg) && p.g !== 'ASP';
     [...new Set(slots.map((k) => grupoFn(k.split('|')[0])))].filter(Boolean).forEach((G) => {
       const sl = slots.filter((k) => grupoFn(k.split('|')[0]) === G).sort();
@@ -1496,12 +1507,15 @@ function gerarMesSeguinte(opts) {
   const escolhidas = new Set(opts.funcs || M.config.funcoes.filter((f) => !f.oculta).map((f) => f.c));
   slots.forEach((k) => escolhidas.add(k.split('|')[0]));
   M.config.funcoes.forEach((f) => { if (f.lane && escolhidas.has(f.lane)) escolhidas.add(f.c); });
+  const soEquipe = new Set(slots.map((k) => k.split('|')[0]));
   const permitido = (c) => !c || c === 'F' || c === 'F/P' || c === 'X' || isAus(c) || escolhidas.has(c);
   P.forEach((p) => {
     if (isFora(code(p, ND))) return; // saiu do pelotão
     const atual = AFAST_TXT.test(equipe(p, ND).txt) ? { ...equipeReal(p) } : equipe(p, ND);
-    const e = novaEquipe[p.id] || (atual.f && !slots.includes(atual.f + '|' + atual.e) ? { desde: 1, txt: 'Sem equipe fixa' } : atual), g = gDe(p);
-    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (p.npm) novo.npm = p.npm; if (opts.grupos && opts.grupos[p.id]) novo.grupo = opts.grupos[p.id]; else if (p.grupo) novo.grupo = p.grupo;
+    const g = gDe(p);
+    const foraDaEquipe = opts.equipes && !novaEquipe[p.id]; // equipes montadas à mão: quem não está em nenhuma sai da equipe que tinha (inclusive "Tático Móvel Eq 2" escrito à mão)
+    const e = novaEquipe[p.id] || ((atual.f && (opts.equipes || !slots.includes(atual.f + '|' + atual.e))) || (foraDaEquipe && /\bEq(uipe)?\.?\s*\w/i.test(atual.txt || '')) ? { desde: 1, txt: 'Sem equipe fixa' } : atual);
+    const novo = { id: p.id, n: p.n, pg: p.pg, eq: [{ ...e, desde: 1 }] }; if (p.g) novo.g = p.g; if (p.npm) novo.npm = p.npm; if (opts.grupos && opts.grupos[p.id]) novo.grupo = opts.grupos[p.id]; else if (p.grupo) novo.grupo = p.grupo; else if (opts.equipes && e.txt === 'Sem equipe fixa') novo.grupo = g; // saiu da equipe: continua no grupo de agora
     let base;
     if (p.g === 'ASP') { base = Array(N).fill('X'); resumo.asp.push(nome(p)); }
     else if (e.f && eqPadrao[e.f + '|' + e.e] && eqPadrao[e.f + '|' + e.e].fn) {
@@ -1513,7 +1527,7 @@ function gerarMesSeguinte(opts) {
       base = Array.from({ length: N }, (_, j) => moda[new Date(ano, mes - 1, j + 1).getDay()]); resumo.adm.push(nome(p));
     } else {
       const desde = atual.desde || 1;
-      const seq = Array.from({ length: ND }, (_, i) => (i + 1 < desde ? null : limpa(code(p, i + 1))));
+      const seq = Array.from({ length: ND }, (_, i) => { if (i + 1 < desde) return null; const c = limpa(code(p, i + 1)); return foraDaEquipe && c && soEquipe.has(c) ? 'F' : c; }); // serviço que agora é só de equipe não passa para quem ficou fora dela
       const c = melhorCiclo(seq);
       if (c && c.acerto >= 0.85 && !(e.txt === 'Sem equipe fixa' && atual.f)) { base = Array.from({ length: N }, (_, j) => prever(seq, c.P, j + 1) || 'F'); resumo.ciclo.push(nome(p)); }
       else { base = Array(N).fill('F'); resumo.folga.push(nome(p)); }
@@ -1523,7 +1537,13 @@ function gerarMesSeguinte(opts) {
     novo.saldoAnt = bancoMin(p); if (p.previsto != null) novo.previsto = p.previsto;
     novo.base = base; militares.push(novo);
   });
-  const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado; return x; });
+  const comEquipe = soEquipe;
+  const funcoes = M.config.funcoes.filter((f) => !f.oculta && escolhidas.has(f.c)).map((f) => { const x = { ...f }; delete x.desde; delete x.dias; delete x.criado;
+    if (comEquipe.has(f.c) && f.lane) { // serviço que estava em "Outros" (ex.: Tático móvel) e passou a ter equipes: ganha raia própria, com comandante e mínimo da equipe
+      delete x.lane; x.veic = 1; x.cmt = 1; if (!x.grupo && grupoFn(f.c)) x.grupo = grupoFn(f.c);
+      const tam = slots.filter((k) => k.split('|')[0] === f.c).map((k) => (opts.equipes && opts.equipes[k] ? opts.equipes[k].length : 0)).filter((n) => n > 0);
+      x.min = Math.max(f.min || 0, tam.length ? Math.min(...tam) : 2); resumo.avisos.push(f.c + ' passa a ter raia própria no quadro (mínimo ' + x.min + ', com comandante).'); }
+    return x; });
   // Posto: quem herdou do ciclo um serviço que não é do seu posto (ex.: tenente na supervisão) passa para o serviço da mesma raia que pode tirar (APF) ou folga
   { const okP = (x, p) => !x.postos || x.postos.some((r) => new RegExp('(^|\\s)' + r + '\\b').test(p.pg)); let trocados = 0;
     militares.forEach((m) => { const p = P.find((x) => x.id === m.id); if (!p) return; m.base = m.base.map((c) => { const fx = funcoes.find((x) => x.c === c); if (!fx || okP(fx, p)) return c;
@@ -1559,18 +1579,81 @@ function gerarMesSeguinte(opts) {
 }
 
 // ====================================================================================================
-// Assistente "Criar escala do mês seguinte": 1) serviços/equipes  2) férias e licenças  3) grupos  4) revisar e criar
+// Assistente "Criar escala do mês seguinte":
+//  1) tipos de equipe (quantas de cada: RP, MP, Tático móvel…) e outros serviços
+//  2) férias, licenças e dispensas
+//  3) quem fica em cada equipe, com comandante e motorista (parte das equipes deste mês ou de um rodízio sugerido)
+//  4) revisar e criar (gera a escala no padrão de sempre)
 // ====================================================================================================
 let WZ = null;
 function proxMes() { const ano = M.mes === 12 ? M.ano + 1 : M.ano, mes = M.mes === 12 ? 1 : M.mes + 1; return { ano, mes, N: new Date(ano, mes, 0).getDate(), nome: NOME_MES[mes - 1] }; }
+const eqAtual = (p) => (AFAST_TXT.test(equipe(p, ND).txt) ? equipeReal(p) : equipe(p, ND));
 function itensServico() { // equipes de viatura em uso + funções sem equipe
-  const eqs = [...new Set(P.filter((p) => !isFora(code(p, ND))).map((p) => { const e = AFAST_TXT.test(equipe(p, ND).txt) ? equipeReal(p) : equipe(p, ND); return e.f ? e.f + '|' + e.e : null; }).filter(Boolean))].sort();
+  const eqs = [...new Set(P.filter((p) => !isFora(code(p, ND))).map((p) => { const e = eqAtual(p); return e.f ? e.f + '|' + e.e : null; }).filter(Boolean))].sort();
   const comEq = new Set(eqs.map((k) => k.split('|')[0]));
   const funcs = M.config.funcoes.filter((f) => !f.oculta && !f.lane && !comEq.has(f.c)).map((f) => f.c);
   if (M.config.funcoes.some((f) => f.lane === 'OUT' && !f.oculta)) funcs.push('OUT');
   return { eqs, funcs };
 }
-const rotItem = (k) => k.includes('|') ? k.split('|')[0] + ' Eq ' + k.split('|')[1] : k === 'OUT' ? 'Outros (CPU, TM)' : k + (FN[k] ? ' – ' + FN[k].n : '');
+const rotFn = (c) => c + (FN[c] && FN[c].n && FN[c].n !== c ? ' – ' + FN[c].n : '');
+const rotItem = (k) => k.includes('|') ? k.split('|')[0] + ' Eq ' + k.split('|')[1] : k === 'OUT' ? 'Outros (' + M.config.funcoes.filter((f) => f.lane === 'OUT' && !f.oculta && !(WZ && WZ.tipos[f.c] && WZ.tipos[f.c].length)).map((f) => f.c).join(', ') + ')' : rotFn(k);
+const wzSlots = () => Object.keys(WZ.tipos).sort().flatMap((f) => WZ.tipos[f].map((e) => f + '|' + e));
+const wzSvc = () => WZ.svc.filter((c) => !(WZ.tipos[c] && WZ.tipos[c].length));
+const wzMil = (id) => P.find((p) => p.id === id);
+const podeEquipe = (p) => !isFora(code(p, ND)) && p.g !== 'PCS' && p.g !== 'ASP';
+const wzOnde = (id) => Object.keys(WZ.eq).find((k) => WZ.eq[k].some((x) => x.id === id));
+const wzGrupo = (p) => WZ.grupos[p.id] || grupoDe(p);
+const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function proximaEquipe(f) { // nome da próxima equipe: segue o padrão já usado (1, 2, 3… ou A, B, C…)
+  const ls = [...(WZ.tipos[f] || []), ...(WZ.foraEq[f] || [])];
+  if (!ls.length) return '1';
+  if (ls.every((x) => /^\d+$/.test(x))) return String(Math.max(...ls.map(Number)) + 1);
+  return String.fromCharCode(ls.slice().sort().pop().charCodeAt(0) + 1);
+}
+// membros de partida de uma equipe: os de agora; para equipe nova, quem tem no texto da equipe algo como "TM1", "TM Eq 1", "Tático Móvel Eq 1"
+function membrosDeAgora(k, usados) {
+  const [f, e] = k.split('|');
+  let ms = P.filter((p) => podeEquipe(p) && !usados.has(p.id) && eqAtual(p).f === f && eqAtual(p).e === e);
+  if (!ms.length) {
+    const r1 = new RegExp('(^|\\W)' + reEsc(f) + '\\s*' + reEsc(e) + '\\b', 'i'), r2 = new RegExp('Eq(uipe)?\\.?\\s*' + reEsc(e) + '\\b', 'i');
+    ms = P.filter((p) => { if (!podeEquipe(p) || usados.has(p.id) || eqAtual(p).f) return false; const t = eqAtual(p).txt || ''; return r1.test(t) || (grupoFn(f) && grupoTxt(t) === grupoFn(f) && r2.test(t)); });
+  }
+  return ms.map((p) => ({ id: p.id, cmt: !!eqAtual(p).cmt, mot: !!eqAtual(p).mot }));
+}
+function wzCmtAuto(k) { // equipe sem comandante: marca o mais antigo entre os graduados
+  const l = WZ.eq[k]; if (!l || !l.length || l.some((x) => x.cmt)) return;
+  const g = l.map((x) => wzMil(x.id)).filter((p) => p && ehGrad(p)).sort((a, b) => rankOf(a) - rankOf(b))[0];
+  if (g) l.find((x) => x.id === g.id).cmt = true;
+}
+function wzMontarDeAgora() { WZ.eq = {}; const usados = new Set(); wzSlots().forEach((k) => { WZ.eq[k] = membrosDeAgora(k, usados); WZ.eq[k].forEach((x) => usados.add(x.id)); wzCmtAuto(k); }); }
+function wzSincEq() { // depois de mudar os tipos (passo 1): equipe nova entra com a sugestão; equipe tirada devolve os militares
+  if (!WZ.eq) { wzMontarDeAgora(); return; }
+  const sl = wzSlots(); Object.keys(WZ.eq).forEach((k) => { if (!sl.includes(k)) delete WZ.eq[k]; });
+  const usados = new Set(Object.values(WZ.eq).flat().map((x) => x.id));
+  sl.forEach((k) => { if (!WZ.eq[k]) { WZ.eq[k] = membrosDeAgora(k, usados); WZ.eq[k].forEach((x) => usados.add(x.id)); wzCmtAuto(k); } });
+}
+function wzRodizio() { // sugestão automática de antes: sargento comandante e soldados trocando de equipe em relação a este mês
+  const o = gerarMesSeguinte({ slots: wzSlots(), funcs: [], ferias: WZ.ferias, grupos: WZ.grupos, remontar: true });
+  WZ.eq = Object.fromEntries(wzSlots().map((k) => [k, []]));
+  o.config.militares.forEach((m) => { const e = m.eq[0]; const k = e.f ? e.f + '|' + e.e : null; if (k && WZ.eq[k]) WZ.eq[k].push({ id: m.id, cmt: !!e.cmt, mot: false }); });
+  // motorista: mantém quem já dirigia na mesma viatura
+  Object.entries(WZ.eq).forEach(([k, l]) => { const f = k.split('|')[0]; const m = l.find((x) => { const a = eqAtual(wzMil(x.id)); return a.mot && a.f === f; }); if (m) m.mot = true; });
+}
+function feriasTxt(id) { return WZ.ferias.filter((x) => x.m === id).map((x) => x.c + ' ' + x.de + '–' + x.ate).join(', '); }
+function diasFora(id) { return WZ.ferias.filter((x) => x.m === id).reduce((t, x) => t + Math.max(0, Math.min(WZ.pm.N, x.ate) - Math.max(1, x.de) + 1), 0); }
+function alertasEq(k) {
+  const f = k.split('|')[0], l = WZ.eq[k] || [], out = [], ps = l.map((x) => wzMil(x.id)).filter(Boolean);
+  const min = (FN[f] && FN[f].min) || (FN[f] && FN[f].lane ? 3 : 2);
+  if (!l.length) return ['sem ninguém'];
+  if (l.length < min) out.push('só ' + l.length + ' de ' + min);
+  const c = l.find((x) => x.cmt), cp = c && wzMil(c.id);
+  if (!c) out.push('sem comandante');
+  else { if (!ehGrad(cp)) out.push('comandante é soldado (só com autorização do Cmt Pel)');
+    const mais = ps.filter((p) => p !== cp && rankOf(p) < rankOf(cp)).sort((a, b) => rankOf(a) - rankOf(b))[0]; if (mais) out.push('pela antiguidade quem comanda é ' + nome(mais));
+    if (diasFora(c.id) > 0) out.push('comandante afastado ' + feriasTxt(c.id)); }
+  const m = l.find((x) => x.mot); if (!m) out.push('sem motorista'); else if (diasFora(m.id) > 0) out.push('motorista afastado ' + feriasTxt(m.id));
+  return out;
+}
 function abrirAssistente() {
   const it = itensServico(), pm = proxMes();
   const ferias = [];
@@ -1584,41 +1667,59 @@ function abrirAssistente() {
     const de = f.inicio < dataIso(1, pm.mes, pm.ano) ? 1 : +f.inicio.slice(8, 10), ate = f.bloqueio_ate > dataIso(pm.N, pm.mes, pm.ano) ? pm.N : +f.bloqueio_ate.slice(8, 10);
     const auto = ferias.find((x) => x.m === p.id && x.auto && x.c === 'FE'); if (auto && de === 1) { auto.ate = ate; auto.paf = true; return; }
     ferias.push({ m: p.id, c: 'FE', de, ate, paf: true, txt: txtFerias(f) }); }); });
-  WZ = { passo: 1, deste: [], novo: [...it.eqs, ...it.funcs], ferias, grupos: {}, selMil: null, pm };
+  const tipos = {}; it.eqs.forEach((k) => { const [f, e] = k.split('|'); (tipos[f] = tipos[f] || []).push(e); });
+  // Tático móvel que ainda está em "Outros", sem equipes: já entra com 2 equipes (dá para mudar no passo 1)
+  M.config.funcoes.filter((f) => !f.oculta && /^TM/.test(f.c) && !tipos[f.c] && !Object.keys(tipos).some((x) => /^TM/.test(x))).slice(0, 1).forEach((f) => { tipos[f.c] = ['1', '2']; });
+  WZ = { passo: 1, tipos, foraEq: {}, svc: it.funcs.slice(), svcFora: [], ferias, grupos: {}, eq: null, selMil: null, pm };
   wzRender(); $('dWz').showModal();
 }
 function wzRender() {
-  const pm = WZ.pm, passos = ['Serviços', 'Férias e licenças', 'Grupos', 'Criar'];
+  const pm = WZ.pm, passos = ['Tipos de equipe', 'Férias e dispensas', 'Quem fica em cada equipe', 'Criar'];
+  if (WZ.passo >= 3) wzSincEq();
   let h = '<h2>Criar escala de ' + pm.nome + ' de ' + pm.ano + '</h2><div class="tabs">' + passos.map((t, i) => '<button data-passo="' + (i + 1) + '" class="' + (WZ.passo === i + 1 ? 'on' : '') + '">' + (i + 1) + '. ' + t + '</button>').join('') + '</div>';
   if (WZ.passo === 1) {
+    const tiposF = Object.keys(WZ.tipos).sort();
+    const candidatos = M.config.funcoes.filter((f) => !f.oculta && !(WZ.tipos[f.c] && WZ.tipos[f.c].length) && (f.veic || f.cmt || /^TM|^RP|^MP/.test(f.c) || f.lane === 'OUT'));
+    h += '<p class="hint">Quais tipos de equipe vão existir em ' + pm.nome + ' e quantas equipes de cada? Ex.: RP1 com 2 equipes, Tático móvel com 2 equipes. Quem fica em cada uma você escolhe no passo 3.</p>' +
+      '<div class="lane" style="margin-bottom:10px;min-height:0"><h2><span>Equipes em ' + pm.nome + '</span><small>' + wzSlots().length + '</small></h2>' +
+      (tiposF.filter((f) => WZ.tipos[f].length).map((f) => '<div class="tipo"><span><b>' + esc(rotFn(f)) + '</b><br><small class="muted">' + WZ.tipos[f].map((e) => esc(f + ' Eq ' + e)).join(' · ') + '</small></span><button class="btn" data-tmenos="' + esc(f) + '" aria-label="Uma equipe a menos">−</button><b class="n">' + WZ.tipos[f].length + '</b><button class="btn" data-tmais="' + esc(f) + '" aria-label="Uma equipe a mais">+</button></div>').join('') || '<p class="empty">Nenhuma equipe.</p>') +
+      (candidatos.length ? '<div class="two" style="margin-top:8px"><label>Novo tipo de equipe<select id="wzF">' + candidatos.map((f) => '<option value="' + esc(f.c) + '">' + esc(rotFn(f.c)) + '</option>').join('') + '</select></label><label>&nbsp;<button class="btn" id="wzAddTipo" style="width:100%">Adicionar</button></label></div>' : '') + '</div>';
     const chip = (k) => '<button class="chip" data-svc="' + esc(k) + '"><b>' + esc(rotItem(k)) + '</b></button>';
-    h += '<p class="hint">Quais serviços e equipes vão existir em ' + pm.nome + '? Toque para passar de um lado para o outro.</p>' +
-      '<div class="lane" style="margin-bottom:10px"><h2><span>Em ' + pm.nome + ' (' + WZ.novo.length + ')</span></h2><div class="chips">' + (WZ.novo.map(chip).join('') || '<span class="empty">Nenhum</span>') + '</div></div>' +
-      '<div class="lane"><h2><span>Fora de ' + pm.nome + '</span></h2><div class="chips">' + (WZ.deste.map(chip).join('') || '<span class="empty">Nenhum – todos os serviços de agora continuam</span>') + '</div></div>' +
-      '<h3 style="font-size:15px;margin:12px 0 4px">Nova equipe de viatura</h3><div class="two"><label>Viatura<select id="wzF">' + M.config.funcoes.filter((f) => f.veic && !f.oculta).map((f) => '<option>' + esc(f.c) + '</option>').join('') + '</select></label><label>&nbsp;<button class="btn" id="wzAddEq" style="width:100%">Adicionar equipe</button></label></div>';
+    const dentro = wzSvc(), fora = WZ.svcFora.filter((c) => !(WZ.tipos[c] && WZ.tipos[c].length));
+    h += '<h3 style="font-size:15px;margin:12px 0 4px">Outros serviços (sem equipe fixa)</h3><p class="hint">Toque para passar de um lado para o outro.</p>' +
+      '<div class="lane" style="margin-bottom:10px;min-height:0"><h2><span>Em ' + pm.nome + ' (' + dentro.length + ')</span></h2><div class="chips">' + (dentro.map(chip).join('') || '<span class="empty">Nenhum</span>') + '</div></div>' +
+      '<div class="lane" style="min-height:0"><h2><span>Fora de ' + pm.nome + '</span></h2><div class="chips">' + (fora.map(chip).join('') || '<span class="empty">Nenhum – todos continuam</span>') + '</div></div>';
   } else if (WZ.passo === 2) {
     const ativos = P.filter((p) => !isFora(code(p, ND)));
-    h += '<p class="hint">Quem estará de férias ou licença em ' + pm.nome + '? Escolha o militar, o tipo e os dias.</p>' +
+    h += '<p class="hint">Quem estará de férias, licença ou dispensado em ' + pm.nome + '? Escolha o militar, o tipo e os dias. As férias do plano (PAF) já entram sozinhas.</p>' +
       '<div class="two"><label>Militar<select id="wzM">' + ativos.map((p) => '<option value="' + p.id + '">' + esc(nome(p)) + '</option>').join('') + '</select></label><label>Tipo<select id="wzC">' + Object.keys(AUS).map((c) => '<option value="' + c + '">' + c + ' – ' + esc(AUS_NOME[c]) + '</option>').join('') + '</select></label></div>' +
       '<div class="two"><label>Do dia<input id="wzDe" type="number" min="1" max="' + pm.N + '" value="1"></label><label>Até o dia<input id="wzAte" type="number" min="1" max="' + pm.N + '" value="' + pm.N + '"></label></div><button class="btn" id="wzAddF">Incluir</button>' +
-      '<div style="margin-top:10px">' + (WZ.ferias.some((x) => x.auto) ? '<p class="hint"><b>Trazidos de ' + NOME_MES[M.mes - 1] + ':</b> afastamentos que vão até o último dia do mês. Informe até que dia de ' + pm.nome + ' cada um continua afastado (deixe 0 se volta no dia 1) – sem isso não dá para avançar.</p>' : '') + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span>' + (x.auto && x.ate == null ? '⚠ ' : '') + '<b>' + esc(nome(p)) + '</b> – ' + x.c + (x.auto ? ' (desde ' + x.desde + '/' + String(M.mes).padStart(2, '0') + ')' : '') + (x.auto ? ' até o dia <input type="number" min="0" max="' + pm.N + '" data-ate="' + i + '" value="' + (x.ate ?? '') + '" style="width:64px;min-height:36px">/' + String(pm.mes).padStart(2, '0') : ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0')) + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias ou licença incluída.</p>') + '</div>';
+      '<div style="margin-top:10px">' + (WZ.ferias.some((x) => x.auto) ? '<p class="hint"><b>Trazidos de ' + NOME_MES[M.mes - 1] + ':</b> afastamentos que vão até o último dia do mês. Informe até que dia de ' + pm.nome + ' cada um continua afastado (deixe 0 se volta no dia 1) – sem isso não dá para avançar.</p>' : '') + (WZ.ferias.map((x, i) => { const p = P.find((q) => q.id === x.m); return '<div class="drow"><span>' + (x.auto && x.ate == null ? '⚠ ' : '') + '<b>' + esc(nome(p)) + '</b> – ' + x.c + (x.auto ? ' (desde ' + x.desde + '/' + String(M.mes).padStart(2, '0') + ')' : '') + (x.auto ? ' até o dia <input type="number" min="0" max="' + pm.N + '" data-ate="' + i + '" value="' + (x.ate ?? '') + '" style="width:64px;min-height:36px">/' + String(pm.mes).padStart(2, '0') : ' de ' + x.de + ' a ' + x.ate + '/' + String(pm.mes).padStart(2, '0')) + '</span><button class="btn" data-delf="' + i + '">Remover</button></div>'; }).join('') || '<p class="hint">Nenhuma férias, licença ou dispensa incluída.</p>') + '</div>';
   } else if (WZ.passo === 3) {
-    const ativos = P.filter((p) => !isFora(code(p, ND)) && p.g !== 'PCS');
-    const gDe = (p) => WZ.grupos[p.id] || grupoDe(p);
-    const usados = new Set(WZ.novo.filter((k) => k.includes('|')).map((k) => grupoFn(k.split('|')[0])));
-    h += '<p class="hint">Confira quem fica em cada grupo. Toque no militar e depois no grupo de destino. Nas viaturas, cada equipe recebe um sargento como comandante e os soldados trocam de equipe em relação a este mês. Folguista é o coringa.</p>' + (WZ.selMil !== null ? '<p class="err">Movendo: ' + esc(nome(P.find((p) => p.id === WZ.selMil))) + ' – toque no grupo de destino</p>' : '');
-    GRUPOS.filter((g) => g !== 'Administração').forEach((g) => {
-      const ms = ativos.filter((p) => gDe(p) === g);
-      const nEq = WZ.novo.filter((k) => k.includes('|') && grupoFn(k.split('|')[0]) === g).length;
-      const sg = ms.filter((p) => GRAD.test(p.pg) && p.g !== 'ASP').length;
-      h += '<div class="lane" data-grp="' + esc(g) + '" style="margin-bottom:8px"><h2><span>' + esc(g) + (nEq ? '<i>' + nEq + ' equipe(s) · ' + sg + ' sargento(s)' + (usados.has(g) && sg < nEq ? ' – faltam ' + (nEq - sg) + ' comandante(s)' : '') + '</i>' : '') + '</span><small>' + ms.length + '</small></h2><div class="chips">' + ms.map((p) => '<button class="chip' + (WZ.selMil === p.id ? ' need' : '') + '" data-mil="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + (WZ.ferias.some((x) => x.m === p.id) ? '<small>' + WZ.ferias.filter((x) => x.m === p.id).map((x) => x.c + ' ' + x.de + '–' + x.ate).join(', ') + '</small>' : '') + '</button>').join('') + '</div></div>';
+    const sel = WZ.selMil !== null ? wzMil(WZ.selMil) : null;
+    h += '<p class="hint">Toque no nome do militar e depois em <b>Colocar aqui</b> na equipe ou no grupo de destino. Em cada equipe, toque em <b>Cmt</b> e <b>Mot</b> para definir o comandante e o motorista. Começa com as equipes de ' + NOME_MES[M.mes - 1] + '.</p>' +
+      '<div class="opts" style="justify-content:flex-start;margin:0 0 8px"><button class="btn" data-wzq="agora">Partir das equipes de ' + NOME_MES[M.mes - 1] + '</button><button class="btn" data-wzq="rodizio">Sugerir rodízio</button><button class="btn" data-wzq="limpar">Esvaziar equipes</button></div>' +
+      (sel ? '<p class="err">Movendo: ' + esc(nome(sel)) + ' – toque em "Colocar aqui" no destino (ou no nome de novo para cancelar)</p>' : '');
+    const linhaMil = (x, k) => { const p = wzMil(x.id); if (!p) return ''; const ft = feriasTxt(p.id);
+      return '<div class="drow"><span><button class="chip' + (WZ.selMil === p.id ? ' need' : '') + (ft ? ' warn' : '') + '" data-mil="' + p.id + '" style="min-height:40px"><b>' + esc(nome(p)) + '</b>' + (ft ? '<small>' + esc(ft) + '</small>' : '') + '</button></span><span style="display:flex;gap:6px"><button class="btn rol' + (x.cmt ? ' on' : '') + '" data-rol="cmt" data-k="' + esc(k) + '" data-id="' + p.id + '">Cmt</button><button class="btn rol' + (x.mot ? ' on' : '') + '" data-rol="mot" data-k="' + esc(k) + '" data-id="' + p.id + '">Mot</button></span></div>'; };
+    wzSlots().forEach((k) => { const l = WZ.eq[k] || [], al = alertasEq(k), [f, e] = k.split('|');
+      const ord = l.slice().sort((a, b) => b.cmt - a.cmt || b.mot - a.mot || rankOf(wzMil(a.id)) - rankOf(wzMil(b.id)));
+      h += '<div class="eqbox' + (sel && wzOnde(sel.id) !== k ? ' alvo' : '') + '"><h4><span>' + esc(f + ' Eq ' + e) + ' <small class="muted">· ' + l.length + ' militar(es)</small></span>' + (sel && wzOnde(sel.id) !== k ? '<button class="btn pri rol" data-dest-eq="' + esc(k) + '">Colocar aqui</button>' : '') + '</h4>' +
+        (al.length ? '<div class="al">⚠ ' + al.map(esc).join(' · ') + '</div>' : '') + ord.map((x) => linhaMil(x, k)).join('') + '</div>'; });
+    const livres = P.filter((p) => podeEquipe(p) && !wzOnde(p.id));
+    h += '<h3 style="font-size:15px;margin:12px 0 4px">Sem equipe fixa (POP, a pé, SOU, folguista…)</h3><p class="hint">Ficam no grupo e recebem serviço pelo ciclo próprio ou pela cobertura mínima.</p>';
+    GRUPOS.filter((g) => g !== 'Administração' && g !== 'Aspirantes').forEach((g) => {
+      const ms = livres.filter((p) => wzGrupo(p) === g); if (!ms.length && !sel) return;
+      const alvo = sel && (wzOnde(sel.id) || wzGrupo(sel) !== g);
+      h += '<div class="lane" style="margin-bottom:8px;min-height:0"><h2><span>' + esc(g) + '</span>' + (alvo ? '<button class="btn pri rol" data-dest-grp="' + esc(g) + '">Colocar aqui</button>' : '<small>' + ms.length + '</small>') + '</h2><div class="chips">' + ms.map((p) => { const ft = feriasTxt(p.id); return '<button class="chip' + (WZ.selMil === p.id ? ' need' : '') + (ft ? ' warn' : '') + '" data-mil="' + p.id + '"><b>' + esc(nome(p)) + '</b>' + (ft ? '<small>' + esc(ft) + '</small>' : '') + '</button>'; }).join('') + '</div></div>';
     });
   } else {
-    const o = gerarMesSeguinte({ slots: WZ.novo.filter((k) => k.includes('|')), funcs: WZ.novo.filter((k) => !k.includes('|')).flatMap((k) => (k === 'OUT' ? M.config.funcoes.filter((f) => f.lane === 'OUT').map((f) => f.c) : [k])), ferias: WZ.ferias, grupos: WZ.grupos, remontar: true });
+    const slots = wzSlots();
+    const o = gerarMesSeguinte({ slots, funcs: wzSvc().flatMap((k) => (k === 'OUT' ? M.config.funcoes.filter((f) => f.lane === 'OUT' && !(WZ.tipos[f.c] && WZ.tipos[f.c].length)).map((f) => f.c) : [k])), ferias: WZ.ferias, grupos: WZ.grupos, equipes: WZ.eq, remontar: false });
     WZ.gerado = o;
-    const r = o.resumo;
-    h += '<p class="hint">' + o.config.militares.length + ' militares · ' + o.config.funcoes.length + ' serviços · ' + WZ.ferias.length + ' férias/licenças. Depois de criar, tudo pode ser ajustado no quadro, e o "Preencher lacunas" completa o que faltar.</p>' +
-      '<h3 style="font-size:15px;margin:8px 0 4px">Equipes</h3>' + r.equipes.map((x) => '<div class="drow"><span>' + esc(x.txt) + (x.alerta ? ' <b style="color:var(--bad)">⚠ ' + esc(x.alerta) + '</b>' : '') + '</span></div>').join('') +
+    const r = o.resumo, nAl = slots.filter((k) => alertasEq(k).length).length;
+    h += '<p class="hint">' + o.config.militares.length + ' militares · ' + slots.length + ' equipes · ' + o.config.funcoes.length + ' serviços · ' + WZ.ferias.length + ' férias/licenças/dispensas. Depois de criar, tudo pode ser ajustado no quadro, e o "Preencher lacunas" completa o que faltar.</p>' +
+      '<h3 style="font-size:15px;margin:8px 0 4px">Equipes' + (nAl ? ' <b style="color:var(--bad)">(' + nAl + ' com aviso)</b>' : '') + '</h3>' + r.equipes.map((x) => { const al = alertasEq(x.k); return '<div class="drow"><span>' + esc(x.txt) + (al.length ? ' <b style="color:var(--bad)">⚠ ' + esc(al.join('; ')) + '</b>' : '') + '</span></div>'; }).join('') +
       (r.avisos.length ? '<p class="hint">' + r.avisos.map(esc).join('<br>') + '</p>' : '') +
       (r.folga.length ? '<p class="hint"><b>Sem ciclo fixo (recebem serviço pela cobertura mínima ou ficam de folga):</b> ' + r.folga.map(esc).join(', ') + '</p>' : '') +
       '<p class="err" id="wzE"></p>';
@@ -1634,19 +1735,29 @@ $('wzB').onclick = async (e) => {
   if (t.dataset.nav) { if (WZ.passo === 2) WZ.ferias = WZ.ferias.filter((x) => !(x.auto && x.ate === 0));
     WZ.passo += +t.dataset.nav; WZ.selMil = null; wzRender(); $('dWz').scrollTop = 0; return; }
   if (t.dataset.passo) { WZ.passo = +t.dataset.passo; WZ.selMil = null; wzRender(); return; }
-  if (t.dataset.svc) { const k = t.dataset.svc; if (WZ.novo.includes(k)) { WZ.novo = WZ.novo.filter((x) => x !== k); WZ.deste.push(k); } else { WZ.deste = WZ.deste.filter((x) => x !== k); WZ.novo.push(k); } wzRender(); return; }
-  if (t.id === 'wzAddEq') {
-    const f = $('wzF').value, letras = [...WZ.novo, ...WZ.deste].filter((k) => k.startsWith(f + '|')).map((k) => k.split('|')[1]);
-    const num = letras.length && letras.every((x) => /^\d+$/.test(x));
-    let nova; if (num || !letras.length) { nova = String(Math.max(0, ...letras.map(Number).filter((n) => !isNaN(n))) + 1); if (!letras.length) nova = 'A'; } else { const ult = letras.sort().pop(); nova = String.fromCharCode(ult.charCodeAt(0) + 1); }
-    WZ.novo.push(f + '|' + nova); wzRender(); return;
-  }
+  // passo 1: tipos e quantidade de equipes
+  if (t.dataset.tmais) { const f = t.dataset.tmais; const volta = (WZ.foraEq[f] || []).sort().shift(); if (volta) WZ.foraEq[f] = WZ.foraEq[f].filter((x) => x !== volta); WZ.tipos[f].push(volta || proximaEquipe(f)); WZ.tipos[f].sort(); wzRender(); return; }
+  if (t.dataset.tmenos) { const f = t.dataset.tmenos; const sai = WZ.tipos[f].pop(); if (sai) (WZ.foraEq[f] = WZ.foraEq[f] || []).push(sai); if (!WZ.tipos[f].length) delete WZ.tipos[f]; wzRender(); return; }
+  if (t.id === 'wzAddTipo') { const f = $('wzF').value; if (!f) return; WZ.tipos[f] = WZ.tipos[f] || []; WZ.tipos[f].push(proximaEquipe(f)); if (WZ.tipos[f].length < 2) WZ.tipos[f].push(proximaEquipe(f)); WZ.tipos[f].sort(); wzRender(); return; }
+  if (t.dataset.svc) { const k = t.dataset.svc; if (WZ.svc.includes(k)) { WZ.svc = WZ.svc.filter((x) => x !== k); WZ.svcFora.push(k); } else { WZ.svcFora = WZ.svcFora.filter((x) => x !== k); WZ.svc.push(k); } wzRender(); return; }
+  // passo 2
   if (t.id === 'wzAddF') {
     let a = +$('wzDe').value || 1, b = +$('wzAte').value || WZ.pm.N; if (a > b) [a, b] = [b, a];
     WZ.ferias.push({ m: +$('wzM').value, c: $('wzC').value, de: Math.max(1, a), ate: Math.min(WZ.pm.N, b) }); wzRender(); return;
   }
   if (t.dataset.delf) { WZ.ferias.splice(+t.dataset.delf, 1); wzRender(); return; }
+  // passo 3: quem fica em cada equipe
+  if (t.dataset.wzq) { const q = t.dataset.wzq; if (q === 'agora') wzMontarDeAgora(); if (q === 'rodizio') wzRodizio(); if (q === 'limpar') Object.keys(WZ.eq).forEach((k) => { WZ.eq[k] = []; }); WZ.selMil = null; wzRender(); return; }
   if (t.dataset.mil) { const id = +t.dataset.mil; WZ.selMil = WZ.selMil === id ? null : id; wzRender(); return; }
+  if (t.dataset.rol) { const l = WZ.eq[t.dataset.k] || [], id = +t.dataset.id, r = t.dataset.rol, x = l.find((y) => y.id === id); if (!x) return;
+    const v = !x[r]; l.forEach((y) => { y[r] = false; }); x[r] = v; if (v && r === 'cmt') x.mot = false; if (v && r === 'mot') x.cmt = false; wzRender(); return; }
+  if (t.dataset.destEq || t.dataset.destGrp) {
+    const id = WZ.selMil; if (id === null) return; const p = wzMil(id), de = wzOnde(id);
+    if (de) { WZ.eq[de] = WZ.eq[de].filter((x) => x.id !== id); wzCmtAuto(de); }
+    if (t.dataset.destEq) { const k = t.dataset.destEq; WZ.eq[k].push({ id, cmt: false, mot: false }); wzCmtAuto(k); const g = grupoFn(k.split('|')[0]); if (g) WZ.grupos[id] = g; }
+    else if (de || wzGrupo(p) !== t.dataset.destGrp) WZ.grupos[id] = t.dataset.destGrp;
+    WZ.selMil = null; wzRender(); return;
+  }
   if (t.id === 'wzOk') {
     const o = WZ.gerado; if (!o) return; t.disabled = true; t.textContent = 'Criando…';
     const { resumo, N, ...dados } = o;
@@ -1654,12 +1765,6 @@ $('wzB').onclick = async (e) => {
     catch (err) { $('wzE').textContent = 'Não foi possível criar: ' + (err.message || err) + (/existe/.test(String(err.message)) ? ' (o mês já foi criado – abra-o pelo seletor de mês)' : ''); t.disabled = false; t.textContent = 'Criar escala de ' + WZ.pm.nome; }
   }
 };
-// tocar no grupo de destino (fora dos botões) move o militar selecionado
-$('wzB').addEventListener('click', (e) => {
-  if (!WZ || WZ.passo !== 3 || WZ.selMil === null || e.target.closest('button')) return;
-  const l = e.target.closest('[data-grp]'); if (!l) return;
-  WZ.grupos[WZ.selMil] = l.dataset.grp; WZ.selMil = null; wzRender();
-});
 
 // ---------- mais: restaurar, acessos, importar ----------
 function maisRender() {
@@ -1691,7 +1796,7 @@ $('miB').onclick = (e) => {
     if (!n) { $('miE').textContent = 'Escreva o nome de guerra.'; return; }
     if (P.some((p) => p.n.toLowerCase() === n.toLowerCase() && p.pg === pg)) { $('miE').textContent = pg + ' ' + n + ' já está na escala.'; return; }
     const cfg = structuredClone(M.config), id = Math.max(-1, ...cfg.militares.map((p) => p.id)) + 1;
-    const m = txt.match(/^(RP\d|TM\d|MPN|MP) Eq (\w+)/i), eq = { desde: 1, txt }; if (m) { eq.f = m[1].toUpperCase(); eq.e = m[2].toUpperCase(); } if ($('niC').checked) eq.cmt = true;
+    const m = eqTxt(txt), eq = { desde: 1, txt }; if (m) { eq.f = m.f; eq.e = m.e; } if ($('niC').checked) eq.cmt = true;
     const novo = { id, n, pg, base: Array.from({ length: ND }, (_, i) => (i + 1 < d ? '-' : eq.f && diaDaEquipe(eq.f, eq.e, i + 1, id) ? eq.f : pg === 'Asp' ? 'X' : 'F')), eq: [eq], incluido: d };
     if ($('niG').value) novo.grupo = $('niG').value; else if (grupoTxt(txt) !== 'Outros') novo.grupo = grupoTxt(txt);
     { const npm = ($('niPM') && $('niPM').value || '').replace(/\D/g, ''); if (npm) novo.npm = npm; }
