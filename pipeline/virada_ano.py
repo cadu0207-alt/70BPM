@@ -3,7 +3,8 @@
 """
 virada_ano.py — encerra 2026 e inicia 2027 no painel do 70º BPM (plano da virada, 22/12/2026).
 
-Decisões do Eduardo (22/12/2026): metas de 2027 = metas de 2026; o painel mostra 2026 FECHADO até o
+Decisões do Eduardo (22/12/2026; ajustada em 23/12): metas de 2027 = metas de 2026, EXCETO MV, CVPe e CVPa, que
+vêm do Mem 01.3/2027 (metas_2027.json, prévias do CGA); o painel mostra 2026 FECHADO até o
 primeiro export de 2027; casos de VD de 2026 ainda abertos (de agosto em diante) continuam na Auditoria.
 
 O que faz:
@@ -73,8 +74,62 @@ def arrastar_vd(ocorrencias_antigas, ano_antigo=ANO_ANTIGO):
     return out
 
 
+def _acumular(lista):
+    out, t = [], 0
+    for v in lista:
+        t += v; out.append(t)
+    return out
+
+
+def _distribuir_mensal(total_mes, pesos_anuais):
+    """Repartição provisória (método do item 2.4 do memorando): cada mês a unidade vai ao município com maior saldo
+    (meta anual proporcional x fração do ano já prevista - já atribuído). Só usada onde o memorando ainda não traz
+    a meta municipal (CVPe/CVPa)."""
+    nomes = list(pesos_anuais)
+    soma_p = sum(pesos_anuais.values()) or 1
+    anual = sum(total_mes)
+    cota = {n: anual * pesos_anuais[n] / soma_p for n in nomes}
+    inteiro = {n: int(cota[n]) for n in nomes}
+    sobra = anual - sum(inteiro.values())
+    for n in sorted(nomes, key=lambda n: (-(cota[n] - inteiro[n]), nomes.index(n)))[:sobra]:
+        inteiro[n] += 1
+    atrib = {n: [0] * len(total_mes) for n in nomes}
+    dado = {n: 0 for n in nomes}
+    prev = 0
+    for i, t in enumerate(total_mes):
+        prev += t
+        for _ in range(t):
+            disp = [n for n in nomes if dado[n] < inteiro[n]]
+            n = max(disp, key=lambda n: (inteiro[n] * prev / anual - dado[n], -nomes.index(n)))
+            atrib[n][i] += 1; dado[n] += 1
+    return atrib
+
+
+def aplicar_metas_2027(novo):
+    """MV com a Tabela 1 do memorando (meta por município); CVPe/CVPa com o total mensal do Batalhão (Tabelas 2 e 3) e
+    meta municipal PROVISÓRIA proporcional ao peso de 2026 (o memorando ainda não traz a municipal desses dois)."""
+    cfg = json.load(open(os.path.join(AQUI, 'metas_2027.json'), encoding='utf-8'))
+    for bloco in ('mv', 'cvpe', 'cvpa'):
+        obj = novo[bloco]; c = cfg[bloco]
+        munis = {m['nome']: m for m in obj['municipios']}
+        if c['municipal']:
+            if set(c['meta_mes']) != set(munis):
+                raise SystemExit(f'metas_2027.json ({bloco}): municípios não batem com o painel: {sorted(set(c["meta_mes"]) ^ set(munis))}')
+            novas = c['meta_mes']
+        else:
+            pesos = {n: sum(m['meta_mes']) for n, m in munis.items()}
+            novas = _distribuir_mensal(c['total_meta_mes'], pesos)
+        for n, m in munis.items():
+            m['meta_mes'] = list(novas[n]); m['meta_acum'] = _acumular(novas[n])
+        obj['total_meta_mes'] = list(c['total_meta_mes']); obj['total_meta_acum'] = _acumular(c['total_meta_mes'])
+        soma = [sum(m['meta_mes'][i] for m in munis.values()) for i in range(len(c['total_meta_mes']))]
+        if soma != c['total_meta_mes']:
+            raise SystemExit(f'metas_2027.json ({bloco}): soma dos municípios {soma} diferente do total {c["total_meta_mes"]}')
+
+
 def montar_novo(completo_antigo):
     novo = zerar(completo_antigo)
+    aplicar_metas_2027(novo)
     novo['ano'] = ANO_NOVO
     vd_antiga = (completo_antigo.get('violencia_domestica') or {}).get('ocorrencias') or {}
     if 'violencia_domestica' in novo:
@@ -110,12 +165,14 @@ def principal(argv):
     publico, restrito = pr.separar(novo)
     falta = sorted(estrutura(antigo) - estrutura(novo)); sobra = sorted(estrutura(novo) - estrutura(antigo) - {'.ano'})  # o campo ano é o único acréscimo esperado
     arrastadas = sum(len(v) for v in (novo.get('violencia_domestica') or {}).get('ocorrencias', {}).values())
-    metas_iguais = all(json.dumps(antigo[b].get(k)) == json.dumps(novo[b].get(k)) for b in ('mv', 'armas', 'pog', 'cavaloaco', 'polcid') for k in ('total_meta_mes', 'total_meta_acum'))
+    metas_iguais = all(json.dumps(antigo[b].get(k)) == json.dumps(novo[b].get(k)) for b in ('armas', 'pog', 'cavaloaco', 'polcid') for k in ('total_meta_mes', 'total_meta_acum'))
     print(f'Antigo: {ANO_ANTIGO} · Novo: {ANO_NOVO}')
     print(f'Estrutura: {len(estrutura(antigo))} caminhos em 2026; faltando em 2027: {len(falta)}; a mais em 2027: {len(sobra)}')
     for c in (falta + sobra)[:15]:
         print('   ', c)
-    print(f'Metas totais iguais nos blocos conferidos: {"SIM" if metas_iguais else "NÃO"}')
+    print(f'Metas totais iguais às de 2026 (exceto MV/CVPe/CVPa): {"SIM" if metas_iguais else "NÃO"}')
+    for b in ('mv', 'cvpe', 'cvpa'):
+        print(f'  {b.upper()} 2027: meta {novo[b]["total_meta_acum"][-1]} (2026: {antigo[b]["total_meta_acum"][-1]}) · mensal {novo[b]["total_meta_mes"]}')
     print(f'VD arrastada de ago–dez/2026 para a Auditoria de 2027: {arrastadas} ocorrência(s)')
     if falta or sobra or not metas_iguais:
         raise SystemExit('A estrutura de 2027 não bate com a de 2026: parei antes de gravar.')
